@@ -44,7 +44,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     const init = async () => {
       try {
-        const ok = await checkHealth();
+        let ok = await checkHealth(12000);
+        // Retry gracefully while cloud backend wakes up from cold start (up to ~60s)
+        for (let attempt = 0; !ok && attempt < 4 && alive; attempt++) {
+          await new Promise((r) => setTimeout(r, 3000));
+          if (!alive) return;
+          ok = await checkHealth(15000);
+        }
         if (!alive) return;
         setBackendOnline(ok);
         if (ok) {
@@ -68,9 +74,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     init();
     const timer = setInterval(async () => {
-      const ok = await checkHealth();
+      const ok = await checkHealth(12000);
       if (alive) setBackendOnline(ok);
-    }, 10000);
+    }, 15000);
     return () => {
       alive = false;
       clearInterval(timer);

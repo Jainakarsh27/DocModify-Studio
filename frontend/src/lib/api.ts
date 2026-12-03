@@ -69,19 +69,50 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function checkHealth(): Promise<boolean> {
+async function fetchWithWakeRetry(
+  url: string,
+  init: RequestInit,
+  attempts = 3
+): Promise<Response> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url, init);
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, 3500));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, 3500));
+      }
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Backend is waking up, please retry in a few seconds.");
+}
+
+export async function checkHealth(timeoutMs = 15000): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${API_BASE}/api/health`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/health`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
     return res.ok;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 // --- Auth ---
 
 export async function authRegister(params: { name: string; email: string; password: string }) {
-  const res = await fetch(`${API_BASE}/api/auth/register`, {
+  const res = await fetchWithWakeRetry(`${API_BASE}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
@@ -90,7 +121,7 @@ export async function authRegister(params: { name: string; email: string; passwo
 }
 
 export async function authLogin(params: { email: string; password: string }) {
-  const res = await fetch(`${API_BASE}/api/auth/login`, {
+  const res = await fetchWithWakeRetry(`${API_BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
@@ -99,7 +130,7 @@ export async function authLogin(params: { email: string; password: string }) {
 }
 
 export async function authGoogle(credential: string) {
-  const res = await fetch(`${API_BASE}/api/auth/google`, {
+  const res = await fetchWithWakeRetry(`${API_BASE}/api/auth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ credential }),
@@ -108,10 +139,10 @@ export async function authGoogle(credential: string) {
 }
 
 export async function authMe(): Promise<{ user: UserProfile | null }> {
-  const res = await fetch(`${API_BASE}/api/auth/me`, {
+  const res = await fetchWithWakeRetry(`${API_BASE}/api/auth/me`, {
     headers: authHeaders(),
     cache: "no-store",
-  });
+  }, 2);
   if (!res.ok) return { user: null };
   return res.json();
 }

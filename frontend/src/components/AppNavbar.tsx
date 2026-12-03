@@ -102,7 +102,7 @@ export default function AppNavbar() {
               ? "Engine Ready"
               : backendOnline === false
               ? "Engine Offline"
-              : "Connecting"}
+              : "Waking Engine..."}
           </span>
 
           <button

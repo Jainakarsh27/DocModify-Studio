@@ -46,17 +46,16 @@ function LoginFormContent() {
 
   useEffect(() => {
     if (!googleClientId || typeof window === "undefined") return;
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => {
+    const renderGoogleBtn = () => {
       const btnEl = document.getElementById("google-signin-btn");
       if (btnEl && window.google?.accounts?.id) {
+        btnEl.innerHTML = "";
         window.google.accounts.id.initialize({
           client_id: googleClientId,
           callback: async (resp) => {
             if (!resp.credential) return;
             setBusy(true);
+            setError(null);
             try {
               const res = await authGoogle(resp.credential);
               setUser(res.user, res.token);
@@ -74,6 +73,19 @@ function LoginFormContent() {
           width: 340,
         });
       }
+    };
+
+    if (window.google?.accounts?.id) {
+      renderGoogleBtn();
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = renderGoogleBtn;
+    script.onerror = () => {
+      setGoogleHint(true);
     };
     document.body.appendChild(script);
     return () => {
@@ -148,7 +160,15 @@ function LoginFormContent() {
 
           {/* Google Sign-In */}
           {googleClientId ? (
-            <div id="google-signin-btn" className="flex justify-center" />
+            <div className="space-y-2">
+              <div id="google-signin-btn" className="flex justify-center" />
+              {googleHint && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200">
+                  Google Sign-In script was blocked by your browser (e.g. Brave Shields or ad-blocker). Allow{" "}
+                  <code>accounts.google.com</code> or use Email &amp; Password below.
+                </div>
+              )}
+            </div>
           ) : (
             <div>
               <button
