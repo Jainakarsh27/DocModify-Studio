@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: docmodify-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DOCMODIFY_AUTH_SECRET
+        generateValue: true
+      - key: DOCMODIFY_STORAGE_DIR
+        value: /app/storage
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: DOCMODIFY_ADMIN_EMAILS
+        value: jainakarsh2805@gmail.com
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

@@ -1,0 +1,36 @@
+# Local secrets & environment files (never commit)
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+backend/.env
+frontend/.env.local
+
+# User runtime uploads, databases & custom uploaded fonts
+backend/storage/
+backend/fonts/custom/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python virtualenvs & caches
+backend/.venv/
+.venv/
+venv/
+backend/.pytest_cache/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Next.js / Node.js build & dependency artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/tsconfig.tsbuildinfo
+.vercel/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
