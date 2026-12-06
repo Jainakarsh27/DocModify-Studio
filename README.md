@@ -21,11 +21,11 @@ An **iLovePDF-inspired document studio** paired with an **Antigravity IDE-style 
 ## Ready-to-Test Sample Files (`samples/`)
 
 Try uploading any file from [`samples/`](samples/) right after starting the app:
-- [`samples/Sample_Invoice_John_Doe.pdf`](samples/Sample_Invoice_John_Doe.pdf) — Multi-style vector PDF invoice
-- [`samples/Sample_Contract_John_Doe.docx`](samples/Sample_Contract_John_Doe.docx) — Formatted Word agreement with tables & colored runs
-- [`samples/Sample_Budget_Q4.xlsx`](samples/Sample_Budget_Q4.xlsx) — Styled Excel workbook with currency formatting & `=SUM()` formulas
-- [`samples/Sample_Overview_Deck.pptx`](samples/Sample_Overview_Deck.pptx) — PowerPoint deck with styled shapes
-- [`samples/Sample_Scanned_Receipt.png`](samples/Sample_Scanned_Receipt.png) — High-contrast receipt image for OCR editing
+- [`samples/Sample_Project_Synopsis.pdf`](samples/Sample_Project_Synopsis.pdf) — Multi-style capstone project report PDF
+- [`samples/Sample_Lab_Report.docx`](samples/Sample_Lab_Report.docx) — Formatted academic lab report Word doc with tables & styled runs
+- [`samples/Sample_Experiment_Data.xlsx`](samples/Sample_Experiment_Data.xlsx) — Styled Excel lab benchmarks workbook with `=AVERAGE()` formulas
+- [`samples/Sample_Seminar_Deck.pptx`](samples/Sample_Seminar_Deck.pptx) — PowerPoint presentation deck with styled shapes
+- [`samples/Sample_Campus_Notice.png`](samples/Sample_Campus_Notice.png) — High-contrast notice image for OCR editing
 
 ---
 
@@ -44,7 +44,7 @@ Try uploading any file from [`samples/`](samples/) right after starting the app:
 - **Standalone Images (`.png`, `.jpg`, `.jpeg`, `.webp`)**: OCR-based sub-box text editing matching sampled foreground/background RGB and font sizing.
 
 ### 2. AI Composer, Click-on-Page & Batch Editing
-- **Smart Local Engine (Zero API Key Needed)**: Deterministic natural-language parser handling multi-clause prompts, fuzzy typo resolution, shorthand updates (`amount -> 1567.09`), cell updates (`set cell B4 to 500`), insertions, and deletions.
+- **Smart Local Engine (Zero API Key Needed)**: Deterministic natural-language parser handling multi-clause prompts, fuzzy typo resolution, shorthand updates (`track -> Final Submission`), cell updates (`set cell B4 to 98.2`), insertions, and deletions.
 - **Gemini 2.5 Flash & OpenAI Support**: Built-in `GEMINI_API_KEY` backend support plus optional user-provided `OpenAI` key (`gpt-4o-mini` / `gpt-4o`) inside the dark assistant sidebar.
 - **Direct Click-on-Document Editing**: Click any line directly on the live page preview to replace text immediately, with full multi-version **Undo / Redo** history.
 - **Batch Rules & Placeholder Templates**: Detect `{{placeholders}}` and generate customized PDFs in bulk.

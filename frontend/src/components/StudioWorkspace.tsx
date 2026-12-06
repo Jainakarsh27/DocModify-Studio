@@ -233,7 +233,7 @@ export default function StudioWorkspace() {
     }
   };
 
-  const handleSample = async (kind: "invoice-pdf" | "contract-docx") => {
+  const handleSample = async (kind: "project-pdf" | "assignment-docx" | "invoice-pdf" | "contract-docx") => {
     setBusy(true);
     setErrorMsg(null);
     try {
@@ -1035,18 +1035,18 @@ export default function StudioWorkspace() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => handleSample("invoice-pdf")}
+                  onClick={() => handleSample("project-pdf")}
                   className="rounded-xl bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 px-3 py-2 text-xs font-bold text-violet-700 dark:text-violet-300 cursor-pointer"
                 >
-                  Sample PDF
+                  Sample Project PDF
                 </button>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => handleSample("contract-docx")}
+                  onClick={() => handleSample("assignment-docx")}
                   className="rounded-xl bg-fuchsia-50 dark:bg-fuchsia-500/15 hover:bg-fuchsia-100 px-3 py-2 text-xs font-bold text-fuchsia-700 dark:text-fuchsia-300 cursor-pointer"
                 >
-                  Sample Word
+                  Sample Lab Report
                 </button>
               </>
             )}
@@ -1082,7 +1082,7 @@ export default function StudioWorkspace() {
               rows={4}
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
-              placeholder="Paste invoice, contract, or notes (even {{name}} / {{amount}} placeholders)..."
+              placeholder="Paste project synopsis, thesis notes, or study templates (even {{student}} / {{course}} placeholders)..."
               className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-transparent p-3 text-sm focus:outline-none focus:border-indigo-500"
             />
             <div className="flex justify-end gap-2">
@@ -1726,24 +1726,24 @@ export default function StudioWorkspace() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => handleSample("invoice-pdf")}
+                onClick={() => handleSample("project-pdf")}
                 className="text-left rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 hover:bg-indigo-100 p-4 transition cursor-pointer"
               >
                 <div className="font-extrabold text-indigo-800 dark:text-indigo-300">
-                  Open Sample Invoice PDF →
+                  Open Sample Project Report PDF →
                 </div>
                 <div className="mt-1 text-slate-600 dark:text-slate-400">
-                  Test click-on-text editing, ₹ amounts, signatures &amp; font inspection
+                  Test click-on-text editing, report dates, signatures &amp; font inspection
                 </div>
               </button>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => handleSample("contract-docx")}
+                onClick={() => handleSample("assignment-docx")}
                 className="text-left rounded-xl border border-fuchsia-200 dark:border-fuchsia-500/30 bg-fuchsia-50/70 dark:bg-fuchsia-500/10 hover:bg-fuchsia-100 p-4 transition cursor-pointer"
               >
                 <div className="font-extrabold text-fuchsia-800 dark:text-fuchsia-300">
-                  Open Sample Word Contract →
+                  Open Sample Lab Report Word →
                 </div>
                 <div className="mt-1 text-slate-600 dark:text-slate-400">
                   Test XML run-level Word editing &amp; exact font/color retention
@@ -1912,11 +1912,11 @@ export default function StudioWorkspace() {
                             <button
                               type="button"
                               onClick={() =>
-                                setPromptInput('Change "$3,250.00" to "$5,400.00"')
+                                setPromptInput('Change "Draft Proposal (v1)" to "Final Submission (v2)"')
                               }
                               className="rounded-full bg-[#1e1f22] hover:bg-white/10 border border-white/10 px-3 py-1 text-[11px] text-slate-200 cursor-pointer"
                             >
-                              Update Amount → $5,400.00
+                              Update Track → Final Submission
                             </button>
                             <button
                               type="button"
@@ -2050,7 +2050,7 @@ export default function StudioWorkspace() {
                           }}
                           placeholder={
                             session
-                              ? 'Ask anything or describe every edit...\ne.g. Change "John Doe" to "Bob Miller", Total ₹944.04 to ₹1,567.09\nOr drop/attach an image (+) to stamp or swap inside this PDF'
+                              ? 'Ask anything or describe every edit...\ne.g. Change "John Doe" to "Bob Miller", "Draft Proposal (v1)" to "Final Submission (v2)"\nOr drop/attach an image (+) to stamp or swap inside this PDF'
                               : 'Paste content to build a PDF, OR click + / drop a PDF, Word, Excel or Image right here and tell AI what to modify...'
                           }
                           className="w-full min-h-[108px] resize-y bg-transparent text-xs sm:text-sm text-[#f1f3f8] placeholder-[#71788a] focus:outline-none leading-relaxed"
@@ -2222,8 +2222,8 @@ export default function StudioWorkspace() {
                     ) : (
                       <>
                         <p className="text-[11px] text-slate-300">
-                          Use <code className="text-emerald-300">{"{{name}}"}</code> or{" "}
-                          <code className="text-emerald-300">{"{{amount}}"}</code> in any PDF/Word
+                          Use <code className="text-emerald-300">{"{{student}}"}</code> or{" "}
+                          <code className="text-emerald-300">{"{{course}}"}</code> in any PDF/Word
                           document to generate bulk personalized copies.
                         </p>
                         {placeholders.length === 0 ? (

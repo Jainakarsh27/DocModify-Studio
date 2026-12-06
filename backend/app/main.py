@@ -456,11 +456,94 @@ def create_from_text(
 
 @app.post("/api/sample/{kind}")
 def create_sample_document(
-    kind: str = "invoice-pdf",
+    kind: str = "project-pdf",
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
     temp_dir = STORAGE_DIR / "_tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
+
+    if kind == "assignment-docx":
+        out = temp_dir / f"{uuid.uuid4().hex}.docx"
+        doc = Document()
+        h = doc.add_paragraph()
+        r_title = h.add_run("RESEARCH LAB REPORT — CS-402")
+        r_title.bold = True
+        r_title.font.name = "Calibri"
+        r_title.font.size = Pt(18)
+        r_title.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+
+        p1 = doc.add_paragraph()
+        r1 = p1.add_run("Student Author: ")
+        r1.bold = True
+        r1.font.name = "Calibri"
+        r1.font.size = Pt(12)
+        r2 = p1.add_run("John Doe")
+        r2.font.name = "Calibri"
+        r2.font.size = Pt(12)
+        r2.font.color.rgb = RGBColor(0x11, 0x18, 0x27)
+
+        p2 = doc.add_paragraph()
+        r3 = p2.add_run("Project Stage: ")
+        r3.bold = True
+        r3.font.name = "Calibri"
+        r3.font.size = Pt(12)
+        r4 = p2.add_run("Draft Proposal (v1)")
+        r4.bold = True
+        r4.font.name = "Calibri"
+        r4.font.size = Pt(12)
+        r4.font.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
+
+        p3 = doc.add_paragraph()
+        r5 = p3.add_run("Submission Date: November 27, 2026")
+        r5.font.name = "Calibri"
+        r5.font.size = Pt(11)
+
+        doc.save(str(out))
+        try:
+            return _register_document(out, "Sample_Lab_Report.docx", "docx", owner_id=user["id"])
+        finally:
+            out.unlink(missing_ok=True)
+
+    if kind == "project-pdf":
+        out = temp_dir / f"{uuid.uuid4().hex}.pdf"
+        pdf = fitz.open()
+        page = pdf.new_page(width=595, height=842)
+
+        page.draw_rect(fitz.Rect(0, 0, 595, 110), color=None, fill=(0.09, 0.14, 0.28))
+        page.insert_text((42, 52), "CAPSTONE PROJECT SYNOPSIS", fontname="hebo", fontsize=22, color=(1, 1, 1))
+        page.insert_text((42, 78), "Course Code: CS-402 Applied AI Systems", fontname="helv", fontsize=11, color=(0.82, 0.88, 1))
+
+        page.insert_text((42, 155), "Prepared By:", fontname="hebo", fontsize=11, color=(0.25, 0.3, 0.4))
+        page.insert_text((42, 175), "John Doe", fontname="hebo", fontsize=14, color=(0.07, 0.09, 0.15))
+        page.insert_text((42, 194), "Department of Computer Science & Engineering", fontname="helv", fontsize=10.5, color=(0.3, 0.35, 0.42))
+        page.insert_text((380, 155), "Term: Fall 2026", fontname="helv", fontsize=11, color=(0.15, 0.18, 0.25))
+        page.insert_text((380, 175), "Target Date: Nov 14, 2026", fontname="helv", fontsize=11, color=(0.15, 0.18, 0.25))
+
+        page.draw_rect(fitz.Rect(40, 235, 555, 265), color=None, fill=(0.94, 0.96, 0.99))
+        page.insert_text((50, 254), "Project Section", fontname="hebo", fontsize=11, color=(0.1, 0.15, 0.25))
+        page.insert_text((345, 254), "Credits", fontname="hebo", fontsize=11, color=(0.1, 0.15, 0.25))
+        page.insert_text((455, 254), "Status", fontname="hebo", fontsize=11, color=(0.1, 0.15, 0.25))
+
+        page.insert_text((50, 290), "Literature Review & Methodology", fontname="helv", fontsize=11, color=(0.12, 0.15, 0.2))
+        page.insert_text((355, 290), "2", fontname="helv", fontsize=11, color=(0.12, 0.15, 0.2))
+        page.insert_text((455, 290), "Verified", fontname="helv", fontsize=11, color=(0.12, 0.15, 0.2))
+
+        page.insert_text((50, 320), "Document Layout Engine Benchmarks", fontname="helv", fontsize=11, color=(0.12, 0.15, 0.2))
+        page.insert_text((355, 320), "2", fontname="helv", fontsize=11, color=(0.12, 0.15, 0.2))
+        page.insert_text((455, 320), "Draft v1", fontname="helv", fontsize=11, color=(0.12, 0.15, 0.2))
+
+        page.draw_rect(fitz.Rect(330, 365, 555, 410), color=(0.88, 0.9, 0.94), fill=(0.98, 0.98, 1.0))
+        page.insert_text((345, 392), "Track:", fontname="hebo", fontsize=12, color=(0.1, 0.14, 0.25))
+        page.insert_text((395, 392), "Draft Proposal (v1)", fontname="hebo", fontsize=13, color=(0.15, 0.39, 0.92))
+
+        page.insert_text((42, 460), "Notes: Reviewed by Faculty Advisor in Lab B-12.", fontname="heit", fontsize=10.5, color=(0.35, 0.4, 0.48))
+
+        pdf.save(str(out))
+        pdf.close()
+        try:
+            return _register_document(out, "Sample_Project_Synopsis.pdf", "pdf", owner_id=user["id"])
+        finally:
+            out.unlink(missing_ok=True)
 
     if kind == "contract-docx":
         out = temp_dir / f"{uuid.uuid4().hex}.docx"

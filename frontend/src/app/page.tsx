@@ -53,7 +53,7 @@ export default function LandingHomePage() {
     }
   };
 
-  const handleSample = async (kind: "invoice-pdf" | "contract-docx") => {
+  const handleSample = async (kind: "project-pdf" | "assignment-docx" | "invoice-pdf" | "contract-docx") => {
     if (!user) {
       router.push("/login?next=/studio");
       return;
@@ -103,7 +103,7 @@ export default function LandingHomePage() {
     },
     {
       title: "SQLite Vault & Bulk Templates",
-      desc: "Private per-user document storage, persistent edit audit history, and {{name}}/{{amount}} bulk generation.",
+      desc: "Private per-user document storage, persistent edit audit history, and {{student}}/{{course}} bulk generation.",
       icon: <Database className="w-5 h-5" />,
       color: "from-cyan-500 to-sky-600",
     },
@@ -114,38 +114,38 @@ export default function LandingHomePage() {
       badge: "Exact-Font Vector PDF Edit",
       title: "100% Exact Point Size, Weight & Color Preservation",
       prompt:
-        'Prompt: Change "John Doe" to "Bob Miller", Total "₹944.04" to "₹1,567.09", Booking Fee to "₹125.00"',
+        'Prompt: Change "John Doe" to "Bob Miller", "Draft Proposal (v1)" to "Final Submission (v2)", "Nov 14, 2026" to "Dec 08, 2026"',
       summary:
-        "Redacts only the targeted characters and re-renders using matched static TTF fonts at the exact 20.0pt / 18.0pt / 12.0pt coordinates — preserving right-column number alignment and dark banner contrast.",
-      telemetry: "20.0pt Bold • 12.0pt Regular • Zero Layout Shift",
+        "Redacts only the targeted characters and re-renders using matched static TTF fonts at the exact 17.0pt / 13.0pt / 10.5pt coordinates — preserving right-column alignment and dark header contrast.",
+      telemetry: "17.0pt Bold • 10.5pt Regular • Zero Layout Shift",
       beforeImg: "/demos/vector-before.png",
       afterImg: "/demos/vector-after.png",
-      beforeCaption: "Original Receipt PDF (John Doe • ₹944.04)",
-      afterCaption: "Modified PDF (Bob Miller • ₹1,567.09)",
+      beforeCaption: "Original Synopsis PDF (John Doe • Draft v1)",
+      afterCaption: "Modified PDF (Bob Miller • Final Submission v2)",
     },
     mixed: {
       badge: "Mixed Page (Vector Text + Embedded Image)",
       title: "Edit Text Inside an Image Embedded in a Normal PDF",
-      prompt: 'Prompt: Change "Jane Smith" to "Bob Miller" and "₹4,500.00" to "₹7,250.00"',
+      prompt: 'Prompt: Change "Jane Smith" to "Bob Miller" and "Draft Copy" to "Verified Copy"',
       summary:
-        "Pages with both regular PDF paragraphs and embedded scan/screenshot images are handled selectively: RapidOCR modifies text inside the embedded raster image in place while leaving surrounding vector PDF fonts 100% vector.",
-      telemetry: "Vector Header Untouched • Embedded Image #19 Updated via OCR",
+        "Pages with both regular PDF headings and embedded lab scan/diagram images are handled selectively: RapidOCR modifies text inside the embedded raster image in place while leaving surrounding vector PDF fonts 100% vector.",
+      telemetry: "Vector Header Untouched • Embedded Image Updated via OCR",
       beforeImg: "/demos/mixed-before.png",
       afterImg: "/demos/mixed-after.png",
-      beforeCaption: "Original Mixed PDF (Embedded Scan: Jane Smith • ₹4,500.00)",
-      afterCaption: "Modified Mixed PDF (Embedded Scan: Bob Miller • ₹7,250.00)",
+      beforeCaption: "Original Lab PDF (Embedded Card: Jane Smith • Draft Copy)",
+      afterCaption: "Modified Lab PDF (Embedded Card: Bob Miller • Verified Copy)",
     },
     replace: {
       badge: "In-Place Embedded Image Replacement",
-      title: "Swap Stamps, Logos & Photos Inside Existing PDFs",
-      prompt: "Action: Studio -> Replace Images -> Select embedded stamp #xref -> Upload APPROVED OK.png",
+      title: "Swap Diagrams, Department Seals & Badges Inside Existing PDFs",
+      prompt: "Action: Studio -> Replace Images -> Select embedded badge #xref -> Upload FACULTY_APPROVED.png",
       summary:
         "Automatically detects every embedded raster image inside uploaded PDFs, displays clickable thumbnails + OCR text inside the Studio modal, and swaps the image bytes at the exact original bounding box.",
       telemetry: "PyMuPDF In-Place XObject Swap • Full Undo/Redo History",
       beforeImg: "/demos/replace-before.png",
       afterImg: "/demos/replace-after.png",
-      beforeCaption: "Original Purchase Order PDF (Embedded DRAFT STAMP)",
-      afterCaption: "Updated PDF (In-Place Swap to APPROVED OK)",
+      beforeCaption: "Original Thesis Cover PDF (Embedded DRAFT REVIEW)",
+      afterCaption: "Updated PDF (In-Place Swap to FACULTY APPROVED)",
     },
   } as const;
 
@@ -288,18 +288,18 @@ export default function LandingHomePage() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleSample("invoice-pdf")}
+                      onClick={() => handleSample("project-pdf")}
                       className="rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 px-3 py-1 font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer"
                     >
-                      Sample Invoice PDF
+                      Sample Project PDF
                     </button>
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleSample("contract-docx")}
+                      onClick={() => handleSample("assignment-docx")}
                       className="rounded-lg bg-fuchsia-50 dark:bg-fuchsia-500/15 hover:bg-fuchsia-100 px-3 py-1 font-bold text-fuchsia-700 dark:text-fuchsia-300 cursor-pointer"
                     >
-                      Sample Word Contract
+                      Sample Lab Report
                     </button>
                     <Link
                       href="/tools"
@@ -349,18 +349,18 @@ export default function LandingHomePage() {
                 {/* AFTER Layer (Full width underneath) */}
                 <div className="absolute inset-0 bg-white p-6 flex flex-col justify-between text-slate-900">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <span className="text-lg font-black tracking-tight">ACME INVOICE</span>
+                    <span className="text-base sm:text-lg font-black tracking-tight">CS-402 CAPSTONE REPORT</span>
                     <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
                       Modified (v1)
                     </span>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">Billed To</div>
+                    <div className="text-xs text-slate-400">Student Author</div>
                     <div className="text-2xl font-extrabold text-slate-900">Bob Miller</div>
                   </div>
                   <div className="flex items-baseline justify-between border-t border-slate-200 pt-3">
-                    <span className="text-sm font-bold text-slate-600">Total Amount</span>
-                    <span className="text-2xl font-black text-rose-600">₹1,567.09</span>
+                    <span className="text-sm font-bold text-slate-600">Submission Track</span>
+                    <span className="text-xl sm:text-2xl font-black text-indigo-600">Final Ready (v2)</span>
                   </div>
                 </div>
 
@@ -370,18 +370,18 @@ export default function LandingHomePage() {
                   style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
                 >
                   <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                    <span className="text-lg font-black tracking-tight">ACME INVOICE</span>
+                    <span className="text-base sm:text-lg font-black tracking-tight">CS-402 CAPSTONE REPORT</span>
                     <span className="rounded-full bg-slate-200 text-slate-700 px-2.5 py-0.5 text-[11px] font-bold">
                       Original (v0)
                     </span>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-400">Billed To</div>
+                    <div className="text-xs text-slate-400">Student Author</div>
                     <div className="text-2xl font-extrabold text-slate-900">John Doe</div>
                   </div>
                   <div className="flex items-baseline justify-between border-t border-slate-200 pt-3">
-                    <span className="text-sm font-bold text-slate-600">Total Amount</span>
-                    <span className="text-2xl font-black text-rose-600">₹944.04</span>
+                    <span className="text-sm font-bold text-slate-600">Submission Track</span>
+                    <span className="text-xl sm:text-2xl font-black text-indigo-600">Draft Review (v1)</span>
                   </div>
                 </div>
 
@@ -570,15 +570,15 @@ export default function LandingHomePage() {
               <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
                 <div className="font-extrabold text-fuchsia-300">XML Run Preservation</div>
                 <p className="text-indigo-100/80">
-                  Updates Word, Excel &amp; PowerPoint runs at the XML level with currency &amp; table
+                  Updates Word, Excel &amp; PowerPoint runs at the XML level with cell styles &amp; table
                   formats locked.
                 </p>
               </div>
               <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
                 <div className="font-extrabold text-sky-300">115+ Fonts + Custom TTF</div>
                 <p className="text-indigo-100/80">
-                  Ships with Plus Jakarta Sans, Inter, Noto Sans (₹ ready) and instant licensed
-                  .ttf/.otf upload.
+                  Ships with Noto Serif, Plus Jakarta Sans, Inter, and instant licensed .ttf/.otf font
+                  upload.
                 </p>
               </div>
               <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
@@ -597,10 +597,10 @@ export default function LandingHomePage() {
       <section className="mx-auto max-w-[1380px] px-4 sm:px-6 pb-16">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            Built for Real-World Documents &amp; Teams
+            Built for Students, Researchers &amp; Teams
           </h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Everything you need across PDFs, Scanned Receipts, Office Docs, Fonts, Signatures &amp;
+            Everything you need across Project Reports, Academic PDFs, Office Docs, Fonts, Signatures &amp;
             Bulk Templates.
           </p>
         </div>

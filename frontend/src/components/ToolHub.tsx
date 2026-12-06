@@ -18,7 +18,7 @@ import type { ToolId } from "@/types/doc";
 interface ToolHubProps {
   uploading: boolean;
   onUploadFile: (file: File) => void;
-  onLoadSample: (kind: "invoice-pdf" | "contract-docx") => void;
+  onLoadSample: (kind: "project-pdf" | "assignment-docx" | "invoice-pdf" | "contract-docx") => void;
   onSelectTool: (tool: ToolId) => void;
 }
 
@@ -227,18 +227,18 @@ export default function ToolHub({
             <button
               type="button"
               disabled={uploading}
-              onClick={() => onLoadSample("invoice-pdf")}
+              onClick={() => onLoadSample("project-pdf")}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             >
-              Try Sample PDF
+              Try Sample Project PDF
             </button>
             <button
               type="button"
               disabled={uploading}
-              onClick={() => onLoadSample("contract-docx")}
+              onClick={() => onLoadSample("assignment-docx")}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             >
-              Try Sample Word
+              Try Sample Lab Doc
             </button>
           </div>
         </div>

@@ -245,7 +245,7 @@ export async function duplicateVaultDocument(docId: string): Promise<DocumentSes
 }
 
 export async function loadSampleDocument(
-  kind: "invoice-pdf" | "contract-docx"
+  kind: "project-pdf" | "assignment-docx" | "invoice-pdf" | "contract-docx"
 ): Promise<DocumentSession> {
   const res = await fetch(`${API_BASE}/api/sample/${kind}`, {
     method: "POST",

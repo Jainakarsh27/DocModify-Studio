@@ -77,14 +77,14 @@ export default function AntigravitySidebar({
     ? session.doc_type === "pdf"
       ? [
           'Change "John Doe" to "Bob Miller"',
-          'Change "$3,250.00" to "$5,400.00"',
-          'Add "Approved by Accounts" after "Notes:"',
+          'Change "Draft Proposal (v1)" to "Final Submission (v2)"',
+          'Add "Reviewed by Faculty Advisor" after "Notes:"',
         ]
       : session.doc_type === "docx"
       ? [
           'Change "John Doe" to "Bob Miller"',
-          'Change "$4,500.00" to "$7,200.00"',
-          'Add "Signed & Verified" after "Effective Date:"',
+          'Change "Draft Review" to "Approved Final"',
+          'Add "Submitted on Time" after "Submission Date:"',
         ]
       : ['Change "1000" to "2500"']
     : [];
@@ -339,7 +339,7 @@ export default function AntigravitySidebar({
             onKeyDown={handleKeyDown}
             placeholder={
               session
-                ? 'Ask me to edit anything... e.g. Change "John Doe" to "Bob Miller" and "$3,250.00" to "$5,400.00"'
+                ? 'Ask me to edit anything... e.g. Change "John Doe" to "Bob Miller" and "Draft Proposal (v1)" to "Final Submission (v2)"'
                 : "Upload a document first, then describe any edit..."
             }
             className="w-full resize-none bg-transparent text-xs text-[#f1f3f8] placeholder-[#6c7383] focus:outline-none leading-relaxed"
