@@ -43,9 +43,9 @@ function RegisterFormContent() {
 
   return (
     <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-3xl border border-indigo-200/70 dark:border-white/15 bg-white dark:bg-[#161822] p-8 shadow-2xl space-y-6">
+      <div className="w-full max-w-md rounded-3xl border border-rose-200/70 dark:border-white/15 bg-white dark:bg-[#14171c] p-8 shadow-2xl space-y-6">
         <div className="text-center">
-          <div className="mx-auto h-11 w-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-white flex items-center justify-center shadow-md">
+          <div className="mx-auto h-11 w-11 rounded-2xl bg-gradient-to-br from-rose-600 to-orange-500 text-white flex items-center justify-center shadow-md">
             <Sparkles className="w-5 h-5" />
           </div>
           <h1 className="mt-4 text-2xl font-black text-slate-900 dark:text-white">
@@ -75,7 +75,7 @@ function RegisterFormContent() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="John Doe"
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
               />
             </div>
           </div>
@@ -92,7 +92,7 @@ function RegisterFormContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
               />
             </div>
           </div>
@@ -110,7 +110,7 @@ function RegisterFormContent() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
               />
             </div>
           </div>
@@ -118,7 +118,7 @@ function RegisterFormContent() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 py-2.5 text-sm font-bold text-white shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 py-2.5 text-sm font-bold text-white shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
             Create Account
@@ -129,7 +129,7 @@ function RegisterFormContent() {
           Already registered?{" "}
           <Link
             href={`/login?next=${encodeURIComponent(nextUrl)}`}
-            className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+            className="font-bold text-rose-600 dark:text-rose-400 hover:underline"
           >
             Sign In
           </Link>

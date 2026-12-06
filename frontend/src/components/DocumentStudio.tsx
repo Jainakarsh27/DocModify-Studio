@@ -50,7 +50,7 @@ export default function DocumentStudio({
         key={key}
         onClick={() => p.text.trim() && onPickTextForPrompt(p.text.trim())}
         title="Click to insert this exact text into the AI prompt box"
-        className={`${alignClass} min-h-[1.2em] leading-relaxed cursor-pointer rounded px-1.5 py-0.5 hover:bg-indigo-50/70 transition`}
+        className={`${alignClass} min-h-[1.2em] leading-relaxed cursor-pointer rounded px-1.5 py-0.5 hover:bg-rose-50/70 transition`}
       >
         {p.runs.length === 0 ? (
           <span>&nbsp;</span>
@@ -98,7 +98,7 @@ export default function DocumentStudio({
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-700">
                 {session.doc_type}
               </span>
-              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
                 {session.version === 0 ? "Original" : `v${session.version} Edited`}
               </span>
             </div>
@@ -156,7 +156,7 @@ export default function DocumentStudio({
         <div className="shrink-0 border-b border-slate-200 bg-slate-50/90 px-4 py-1.5 flex items-center justify-between gap-3 overflow-x-auto">
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 shrink-0">
-              <Palette className="w-3.5 h-3.5 text-indigo-600" />
+              <Palette className="w-3.5 h-3.5 text-rose-600" />
               Detected Fonts &amp; Colors:
             </span>
             <div className="flex items-center gap-1.5 overflow-x-auto">
@@ -182,7 +182,7 @@ export default function DocumentStudio({
             <button
               type="button"
               onClick={() => setShowTextInspector((v) => !v)}
-              className="text-[11px] font-semibold text-indigo-600 hover:underline shrink-0 cursor-pointer"
+              className="text-[11px] font-semibold text-rose-600 hover:underline shrink-0 cursor-pointer"
             >
               {showTextInspector ? "Hide Click-to-Copy Lines" : "Show Click-to-Copy Lines"}
             </button>
@@ -294,7 +294,7 @@ export default function DocumentStudio({
                               backgroundColor: cell.bg || "#ffffff",
                               fontWeight: cell.bold ? 700 : 400,
                             }}
-                            className="border border-slate-200 px-2.5 py-1.5 min-w-[90px] cursor-pointer hover:ring-2 hover:ring-inset hover:ring-indigo-500"
+                            className="border border-slate-200 px-2.5 py-1.5 min-w-[90px] cursor-pointer hover:ring-2 hover:ring-inset hover:ring-rose-500"
                           >
                             {cell.value}
                           </td>
@@ -367,13 +367,13 @@ export default function DocumentStudio({
                         key={lIdx}
                         type="button"
                         onClick={() => onPickTextForPrompt(line.text)}
-                        className="w-full text-left rounded-lg border border-slate-100 bg-slate-50/70 hover:bg-indigo-50 hover:border-indigo-200 px-2.5 py-1.5 transition group cursor-pointer"
+                        className="w-full text-left rounded-lg border border-slate-100 bg-slate-50/70 hover:bg-rose-50 hover:border-rose-200 px-2.5 py-1.5 transition group cursor-pointer"
                       >
                         <div className="flex items-start justify-between gap-1.5">
                           <span className="text-xs text-slate-800 font-medium break-words">
                             {line.text}
                           </span>
-                          <Copy className="w-3 h-3 text-slate-400 group-hover:text-indigo-600 shrink-0 mt-0.5" />
+                          <Copy className="w-3 h-3 text-slate-400 group-hover:text-rose-600 shrink-0 mt-0.5" />
                         </div>
                         {firstSpan && (
                           <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-400">

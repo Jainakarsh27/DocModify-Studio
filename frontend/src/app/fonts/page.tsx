@@ -9,7 +9,7 @@ function FontsVaultContent() {
   const [fonts, setFonts] = useState<{ name: string; source: "custom" | "library" }[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "custom" | "library">("all");
-  const [sampleText, setSampleText] = useState("Thanks for riding, John Doe — Total ₹1,567.09");
+  const [sampleText, setSampleText] = useState("Capstone Project Synopsis — Bob Miller (CS-402 Final)");
   const [status, setStatus] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -46,7 +46,7 @@ function FontsVaultContent() {
     <div className="mx-auto max-w-[1380px] w-full px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
             <Type className="w-4 h-4" />
             Font Library &amp; Brand Kits
           </div>
@@ -74,7 +74,7 @@ function FontsVaultContent() {
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 hover:from-rose-500 hover:to-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md cursor-pointer"
           >
             <UploadCloud className="w-4 h-4" />
             Upload Custom Font (.ttf / .otf)
@@ -90,7 +90,7 @@ function FontsVaultContent() {
       )}
 
       {/* Search + Live Sample Preview Input */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-4 shadow-sm">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-sm">
         <div className="md:col-span-4 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           <input
@@ -98,7 +98,7 @@ function FontsVaultContent() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search fonts (e.g. Inter, Poppins, Mukta)..."
-            className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-indigo-500"
+            className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
           />
         </div>
         <div className="md:col-span-5">
@@ -107,7 +107,7 @@ function FontsVaultContent() {
             value={sampleText}
             onChange={(e) => setSampleText(e.target.value)}
             placeholder="Type sample preview text..."
-            className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-indigo-500"
+            className="w-full rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
           />
         </div>
         <div className="md:col-span-3 flex gap-1.5">
@@ -118,7 +118,7 @@ function FontsVaultContent() {
               onClick={() => setFilter(tab)}
               className={`flex-1 rounded-xl py-2 text-xs font-bold capitalize cursor-pointer ${
                 filter === tab
-                  ? "bg-indigo-600 text-white"
+                  ? "bg-rose-600 text-white"
                   : "bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300"
               }`}
             >
@@ -132,7 +132,7 @@ function FontsVaultContent() {
         {visible.map((f) => (
           <div
             key={`${f.source}-${f.name}`}
-            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-4 shadow-xs space-y-2"
+            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-xs space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
@@ -141,8 +141,8 @@ function FontsVaultContent() {
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                   f.source === "custom"
-                    ? "bg-fuchsia-100 text-fuchsia-700"
-                    : "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300"
                 }`}
               >
                 {f.source === "custom" ? "Custom Brand" : "Open Source"}
@@ -150,7 +150,7 @@ function FontsVaultContent() {
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300 truncate">{sampleText}</p>
             <div className="text-[10px] text-slate-400 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-indigo-400" />
+              <Sparkles className="w-3 h-3 text-rose-400" />
               Ready for PDF &amp; OCR exact-size rendering
             </div>
           </div>

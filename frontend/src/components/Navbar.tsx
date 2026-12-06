@@ -74,7 +74,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={onReturnToStudio}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Active Document

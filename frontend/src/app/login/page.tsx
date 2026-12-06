@@ -110,9 +110,9 @@ function LoginFormContent() {
 
   return (
     <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-3xl overflow-hidden shadow-2xl border border-indigo-200/70 dark:border-white/15 bg-white dark:bg-[#161822]">
-        {/* Left Colorful Graphic Panel */}
-        <div className="md:col-span-5 bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-8 text-white flex flex-col justify-between">
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-3xl overflow-hidden shadow-2xl border border-rose-200/70 dark:border-white/15 bg-white dark:bg-[#14171c]">
+        {/* Left Brand Graphic Panel */}
+        <div className="md:col-span-5 bg-gradient-to-br from-[#0a0a0c] via-rose-700 to-orange-500 p-8 text-white flex flex-col justify-between">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5" />
@@ -121,13 +121,13 @@ function LoginFormContent() {
             <h1 className="mt-5 text-2xl sm:text-3xl font-black leading-tight">
               Your Documents, Fonts &amp; Edit History in One Vault.
             </h1>
-            <p className="mt-3 text-xs sm:text-sm text-indigo-100 leading-relaxed">
+            <p className="mt-3 text-xs sm:text-sm text-rose-100 leading-relaxed">
               Every document, Undo/Redo history, custom brand `.ttf` font, and activity record is
               saved to your private SQL account across logins.
             </p>
           </div>
 
-          <ul className="mt-8 space-y-2.5 text-xs font-semibold text-indigo-50">
+          <ul className="mt-8 space-y-2.5 text-xs font-semibold text-rose-50">
             <li className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-300" />
               Private SQL-backed Document Vault &amp; Audit Log
@@ -220,7 +220,7 @@ function LoginFormContent() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
                 />
               </div>
             </div>
@@ -237,7 +237,7 @@ function LoginFormContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0f1118] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
                 />
               </div>
             </div>
@@ -245,7 +245,7 @@ function LoginFormContent() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 py-2.5 text-sm font-bold text-white shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 py-2.5 text-sm font-bold text-white shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
               Sign In
@@ -257,7 +257,7 @@ function LoginFormContent() {
               Don&apos;t have an account?{" "}
               <Link
                 href={`/register?next=${encodeURIComponent(nextUrl)}`}
-                className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                className="font-bold text-rose-600 dark:text-rose-400 hover:underline"
               >
                 Create Account
               </Link>

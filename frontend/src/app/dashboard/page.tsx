@@ -114,7 +114,7 @@ function DashboardVaultContent() {
     <div className="mx-auto max-w-[1380px] w-full px-4 sm:px-6 py-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
             <FolderKanban className="w-4 h-4" />
             Private SQL Document Vault
           </div>
@@ -141,7 +141,7 @@ function DashboardVaultContent() {
           )}
           <Link
             href="/studio"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 hover:from-rose-500 hover:to-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md"
           >
             <Plus className="w-4 h-4" />
             New Document in Studio
@@ -151,27 +151,27 @@ function DashboardVaultContent() {
 
       {/* SQL Account Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-4 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
             <span>Saved Documents</span>
-            <Database className="w-4 h-4 text-indigo-500" />
+            <Database className="w-4 h-4 text-rose-500" />
           </div>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
             {stats.documents}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-4 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
             <span>Recorded Edits</span>
-            <Activity className="w-4 h-4 text-fuchsia-500" />
+            <Activity className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
             {stats.edits}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-4 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
             <span>Saved Templates</span>
             <Layers className="w-4 h-4 text-emerald-500" />
@@ -181,7 +181,7 @@ function DashboardVaultContent() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-4 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
             <span>Total Sign-Ins</span>
             <ShieldCheck className="w-4 h-4 text-sky-500" />
@@ -194,12 +194,12 @@ function DashboardVaultContent() {
 
       {loading ? (
         <div className="py-20 flex items-center justify-center text-slate-500 gap-2 text-sm">
-          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+          <Loader2 className="w-5 h-5 animate-spin text-rose-600" />
           Loading your SQL document vault...
         </div>
       ) : docs.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-indigo-300 dark:border-white/15 bg-white dark:bg-[#161822] p-12 text-center space-y-4">
-          <FileText className="w-12 h-12 text-indigo-500 mx-auto" />
+        <div className="rounded-3xl border border-dashed border-rose-300 dark:border-white/15 bg-white dark:bg-[#14171c] p-12 text-center space-y-4">
+          <FileText className="w-12 h-12 text-rose-500 mx-auto" />
           <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
             No documents saved yet
           </h2>
@@ -209,7 +209,7 @@ function DashboardVaultContent() {
           </p>
           <Link
             href="/studio"
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white"
+            className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white"
           >
             <Sparkles className="w-4 h-4" />
             Open Studio
@@ -220,11 +220,11 @@ function DashboardVaultContent() {
           {docs.map((doc) => (
             <div
               key={doc.doc_id}
-              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col"
+              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col"
             >
               <div
                 onClick={() => router.push(`/studio?docId=${doc.doc_id}`)}
-                className="h-44 bg-slate-100 dark:bg-[#0f1118] border-b border-slate-200 dark:border-white/10 overflow-hidden cursor-pointer flex items-center justify-center relative"
+                className="h-44 bg-slate-100 dark:bg-[#0d1014] border-b border-slate-200 dark:border-white/10 overflow-hidden cursor-pointer flex items-center justify-center relative"
               >
                 {doc.thumbnail_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -234,7 +234,7 @@ function DashboardVaultContent() {
                     className="w-full h-full object-cover object-top"
                   />
                 ) : (
-                  <FileText className="w-12 h-12 text-indigo-400" />
+                  <FileText className="w-12 h-12 text-rose-400" />
                 )}
                 <span className="absolute top-2.5 right-2.5 rounded-md bg-slate-950/75 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
                   {doc.doc_type}
@@ -255,7 +255,7 @@ function DashboardVaultContent() {
                 <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-white/10">
                   <Link
                     href={`/studio?docId=${doc.doc_id}`}
-                    className="flex-1 text-center rounded-lg bg-indigo-600 hover:bg-indigo-500 py-1.5 text-xs font-bold text-white"
+                    className="flex-1 text-center rounded-lg bg-rose-600 hover:bg-rose-500 py-1.5 text-xs font-bold text-white"
                   >
                     Open
                   </Link>
@@ -294,10 +294,10 @@ function DashboardVaultContent() {
 
       {/* Persistent SQL Activity History */}
       {activity.length > 0 && (
-        <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-6 shadow-sm space-y-4">
+        <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <Clock className="w-4 h-4 text-rose-600 dark:text-rose-400" />
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                 Saved Account Activity History (SQLite Audit Log)
               </h2>
@@ -314,7 +314,7 @@ function DashboardVaultContent() {
                 className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="shrink-0 rounded-md bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                  <span className="shrink-0 rounded-md bg-rose-50 dark:bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300">
                     {actionLabel(item.action)}
                   </span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">

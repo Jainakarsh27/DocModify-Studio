@@ -38,18 +38,18 @@ export default function AppNavbar() {
     : [{ href: "/", label: "Home", icon: <Home className="w-3.5 h-3.5" /> }];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/15 bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-950 text-white shadow-lg backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-black/15 dark:border-white/10 bg-[#0a0a0c]/95 text-white shadow-lg backdrop-blur-md">
       <div className="mx-auto max-w-[1480px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-6 min-w-0">
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-md group-hover:scale-105 transition">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-rose-500 via-red-500 to-orange-500 flex items-center justify-center shadow-md group-hover:scale-105 transition">
               <Wand2 className="w-5 h-5 text-white" />
             </div>
             <div>
               <span className="text-base font-extrabold tracking-tight text-white">
                 DocModify
               </span>
-              <span className="ml-1.5 rounded-md bg-fuchsia-500/25 border border-fuchsia-400/30 px-1.5 py-0.5 text-[10px] font-bold uppercase text-fuchsia-200">
+              <span className="ml-1.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
                 Studio
               </span>
             </div>
@@ -66,7 +66,7 @@ export default function AppNavbar() {
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-white/15 text-white border border-white/20 shadow-sm"
-                      : "text-indigo-200/80 hover:text-white hover:bg-white/10"
+                      : "text-zinc-300 hover:text-white hover:bg-white/10"
                   }`}
                 >
                   {item.icon}
@@ -77,7 +77,7 @@ export default function AppNavbar() {
             {!user && (
               <Link
                 href="/login?next=/studio"
-                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-indigo-300/75 hover:text-white hover:bg-white/10 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white hover:bg-white/10 transition"
                 title="Sign in to unlock Studio, Vault, PDF Tools, and 115+ Fonts"
               >
                 <Lock className="w-3 h-3" />
@@ -88,7 +88,7 @@ export default function AppNavbar() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-semibold text-indigo-100">
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-semibold text-zinc-100">
             <span
               className={`h-2 w-2 rounded-full ${
                 backendOnline === true
@@ -109,7 +109,7 @@ export default function AppNavbar() {
             type="button"
             onClick={toggleTheme}
             title={`Switch to ${theme === "light" ? "Dark" : "Light"} mode`}
-            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-indigo-100 transition cursor-pointer"
+            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-zinc-100 transition cursor-pointer"
           >
             {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
           </button>
@@ -129,7 +129,7 @@ export default function AppNavbar() {
                 type="button"
                 onClick={logout}
                 title="Log out"
-                className="h-9 w-9 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 flex items-center justify-center text-indigo-100 hover:text-white transition cursor-pointer"
+                className="h-9 w-9 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 flex items-center justify-center text-zinc-100 hover:text-white transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -145,7 +145,7 @@ export default function AppNavbar() {
               </Link>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 px-3.5 py-2 text-xs font-bold text-white shadow-md transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 px-3.5 py-2 text-xs font-bold text-white shadow-md transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Sign In
@@ -165,7 +165,7 @@ export default function AppNavbar() {
               key={item.href}
               href={item.href}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold shrink-0 ${
-                active ? "bg-white/20 text-white" : "text-indigo-200"
+                active ? "bg-white/20 text-white" : "text-zinc-300"
               }`}
             >
               {item.icon}

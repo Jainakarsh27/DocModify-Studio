@@ -40,18 +40,18 @@ const TOOL_CARDS: ToolCard[] = [
     id: "ai-edit",
     title: "AI Edit PDF (Exact Style)",
     description:
-      "Change any number, name, amount, line, or add text in a PDF while keeping the exact font, size, color & layout.",
+      "Change any heading, date, name, or paragraph in a PDF while keeping the exact font, size, color & layout.",
     category: ["AI Edit"],
     badge: "Same-to-Same",
-    iconBg: "bg-indigo-100",
-    iconColor: "text-indigo-600",
+    iconBg: "bg-rose-100",
+    iconColor: "text-rose-600",
     icon: <Sparkles className="w-6 h-6" />,
   },
   {
     id: "ai-edit-word",
     title: "AI Edit Word (.docx)",
     description:
-      "Edit paragraphs, amounts, tables, headers & footers in Word docs at the XML run level with 100% style fidelity.",
+      "Edit paragraphs, values, tables, headers & footers in Word docs at the XML run level with 100% style fidelity.",
     category: ["AI Edit", "Office Docs"],
     badge: "Run-Level",
     iconBg: "bg-blue-100",
@@ -292,7 +292,7 @@ export default function ToolHub({
                     {tool.icon}
                   </div>
                   {tool.badge && (
-                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-100">
+                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-100">
                       {tool.badge}
                     </span>
                   )}
