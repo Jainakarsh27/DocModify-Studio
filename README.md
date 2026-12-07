@@ -6,6 +6,28 @@ An **iLovePDF-inspired document studio** paired with an **Antigravity IDE-style 
 
 ---
 
+## Live Product Walkthrough & Video
+
+![DocModify Studio Walkthrough](docs/media/docmodify-demo.gif)
+
+- **1080p Launch Demo Video (Ready for LinkedIn / Social Publishing)**: [`docs/media/docmodify-studio-promo.mp4`](docs/media/docmodify-studio-promo.mp4)
+
+### App Screenshots
+
+| Homepage Hero (Coral-Rose & Mint Theme) | Interactive Before / After Showcase |
+| :---: | :---: |
+| ![Home Hero](docs/media/01-home-hero.png) | ![Home Showcase](docs/media/02-home-showcase.png) |
+
+| Animated Mascot Login (Eye Tracking) | Password Privacy Mode (Eyes Covered) |
+| :---: | :---: |
+| ![Animated Login](docs/media/03-animated-login.png) | ![Privacy Mode](docs/media/04-animated-login-privacy.png) |
+
+| Live Document Studio + AI Assistant | PDF Utilities Hub |
+| :---: | :---: |
+| ![Live Studio](docs/media/05-studio-editor.png) | ![PDF Tools](docs/media/06-pdf-tools.png) |
+
+---
+
 ## Visual Showcase
 
 | Vector PDF Exact Edit (Before -> After) | Mixed PDF + Image OCR Edit (Before -> After) |
