@@ -5,14 +5,27 @@ import hashlib
 import hmac
 import json
 import os
+import random
 import secrets
 import sqlite3
+import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional, TypeVar
 
 import httpx
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+except Exception:  # pragma: no cover - optional only if driver omitted
+    psycopg = None  # type: ignore
+    dict_row = None  # type: ignore
+    ConnectionPool = None  # type: ignore
+
+T = TypeVar("T")
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 STORAGE_DIR = Path(os.getenv("DOCMODIFY_STORAGE_DIR", str(BASE_DIR / "storage")))
@@ -41,75 +54,256 @@ ADMIN_EMAILS = {
     if e.strip()
 }
 
+_RAW_DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if _RAW_DATABASE_URL.startswith("postgres://"):
+    _RAW_DATABASE_URL = "postgresql://" + _RAW_DATABASE_URL[len("postgres://") :]
+DATABASE_URL = _RAW_DATABASE_URL
+USE_POSTGRES = DATABASE_URL.startswith("postgresql://")
 
-def _get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    return conn
+_SQLITE_WRITE_LOCK = threading.RLock()
+_PG_POOL: Any = None
+_PG_POOL_LOCK = threading.Lock()
+
+# Short-lived in-memory user cache so concurrent preview/thumbnail requests do not hammer the DB.
+_USER_CACHE_LOCK = threading.RLock()
+_USER_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_USER_CACHE_TTL = 15.0
+_USER_CACHE_MAX = 10_000
+
+
+def _cache_get_user(user_id: str) -> Optional[dict[str, Any]]:
+    now = time.time()
+    with _USER_CACHE_LOCK:
+        entry = _USER_CACHE.get(user_id)
+        if not entry:
+            return None
+        exp, data = entry
+        if now >= exp:
+            _USER_CACHE.pop(user_id, None)
+            return None
+        return dict(data)
+
+
+def _cache_set_user(user: dict[str, Any]) -> None:
+    with _USER_CACHE_LOCK:
+        if len(_USER_CACHE) >= _USER_CACHE_MAX:
+            _USER_CACHE.clear()
+        _USER_CACHE[user["id"]] = (time.time() + _USER_CACHE_TTL, dict(user))
+
+
+def _cache_invalidate_user(user_id: str) -> None:
+    with _USER_CACHE_LOCK:
+        _USER_CACHE.pop(user_id, None)
+
+
+def _get_pg_pool():
+    global _PG_POOL
+    if _PG_POOL is None:
+        with _PG_POOL_LOCK:
+            if _PG_POOL is None:
+                if ConnectionPool is None or dict_row is None:
+                    raise RuntimeError("psycopg and psycopg_pool must be installed to use DATABASE_URL.")
+                min_sz = int(os.getenv("DB_POOL_MIN", "2"))
+                max_sz = int(os.getenv("DB_POOL_MAX", "25"))
+                _PG_POOL = ConnectionPool(
+                    conninfo=DATABASE_URL,
+                    min_size=min_sz,
+                    max_size=max_sz,
+                    kwargs={"row_factory": dict_row},
+                    open=True,
+                )
+    return _PG_POOL
+
+
+class _DBSession:
+    """Uniform context-managed DB session over PostgreSQL pool or WAL-hardened SQLite."""
+
+    def __init__(self, pg_pool: Any = None):
+        self._is_pg = pg_pool is not None
+        self._pool = pg_pool
+        self._ctx: Any = None
+        self._conn: Any = None
+
+    def __enter__(self) -> "_DBSession":
+        if self._is_pg:
+            self._ctx = self._pool.connection()
+            self._conn = self._ctx.__enter__()
+        else:
+            conn = sqlite3.connect(str(DB_PATH), timeout=30.0, check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout=30000")
+            self._conn = conn
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        if self._is_pg:
+            self._ctx.__exit__(exc_type, exc_val, exc_tb)
+        else:
+            try:
+                if exc_type is not None:
+                    self._conn.rollback()
+            finally:
+                self._conn.close()
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()):
+        if self._is_pg:
+            return self._conn.execute(sql.replace("?", "%s"), params)
+        return self._conn.execute(sql, params)
+
+    def executescript(self, sql: str) -> None:
+        if self._is_pg:
+            with self._conn.cursor() as cur:
+                cur.execute(sql)
+        else:
+            self._conn.executescript(sql)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+
+def _db() -> _DBSession:
+    if USE_POSTGRES:
+        return _DBSession(_get_pg_pool())
+    return _DBSession(None)
+
+
+def _with_write(fn: Callable[[_DBSession], T]) -> T:
+    """Execute write transaction safely with serialization + retry backoff on SQLite."""
+    if USE_POSTGRES:
+        with _db() as conn:
+            return fn(conn)
+
+    last_exc: Exception | None = None
+    for attempt in range(8):
+        with _SQLITE_WRITE_LOCK:
+            try:
+                with _db() as conn:
+                    return fn(conn)
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                    raise
+                last_exc = exc
+        time.sleep(0.02 * (attempt + 1) + random.uniform(0.0, 0.03))
+    raise last_exc or sqlite3.OperationalError("database is locked")
 
 
 def init_db() -> None:
-    conn = _get_conn()
-    try:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT,
-                provider TEXT NOT NULL DEFAULT 'local',
-                role TEXT NOT NULL DEFAULT 'user',
-                avatar_url TEXT,
-                login_count INTEGER NOT NULL DEFAULT 1,
-                last_login_at REAL,
-                created_at REAL NOT NULL
-            );
+    schema_pg = """
+    CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT,
+        provider TEXT NOT NULL DEFAULT 'local',
+        role TEXT NOT NULL DEFAULT 'user',
+        avatar_url TEXT,
+        login_count INTEGER NOT NULL DEFAULT 1,
+        last_login_at DOUBLE PRECISION,
+        created_at DOUBLE PRECISION NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS documents (
+        doc_id TEXT PRIMARY KEY,
+        owner_id TEXT,
+        file_name TEXT NOT NULL,
+        doc_type TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 0,
+        max_version INTEGER NOT NULL DEFAULT 0,
+        thumbnail_url TEXT,
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS templates (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT,
+        name TEXT NOT NULL,
+        doc_id TEXT NOT NULL,
+        placeholders_json TEXT NOT NULL DEFAULT '[]',
+        created_at DOUBLE PRECISION NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS activity_logs (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        doc_id TEXT,
+        file_name TEXT,
+        action TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '',
+        version INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+    CREATE INDEX IF NOT EXISTS idx_documents_owner_updated ON documents(owner_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_templates_owner_created ON templates(owner_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_activity_user_created ON activity_logs(user_id, created_at DESC);
+    """
 
-            CREATE TABLE IF NOT EXISTS documents (
-                doc_id TEXT PRIMARY KEY,
-                owner_id TEXT,
-                file_name TEXT NOT NULL,
-                doc_type TEXT NOT NULL,
-                version INTEGER NOT NULL DEFAULT 0,
-                max_version INTEGER NOT NULL DEFAULT 0,
-                thumbnail_url TEXT,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
+    schema_sqlite = """
+    PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=NORMAL;
+    PRAGMA busy_timeout=30000;
+    PRAGMA temp_store=MEMORY;
+    PRAGMA cache_size=-32000;
+    CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT,
+        provider TEXT NOT NULL DEFAULT 'local',
+        role TEXT NOT NULL DEFAULT 'user',
+        avatar_url TEXT,
+        login_count INTEGER NOT NULL DEFAULT 1,
+        last_login_at REAL,
+        created_at REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS documents (
+        doc_id TEXT PRIMARY KEY,
+        owner_id TEXT,
+        file_name TEXT NOT NULL,
+        doc_type TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 0,
+        max_version INTEGER NOT NULL DEFAULT 0,
+        thumbnail_url TEXT,
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS templates (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT,
+        name TEXT NOT NULL,
+        doc_id TEXT NOT NULL,
+        placeholders_json TEXT NOT NULL DEFAULT '[]',
+        created_at REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS activity_logs (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        doc_id TEXT,
+        file_name TEXT,
+        action TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '',
+        version INTEGER NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+    CREATE INDEX IF NOT EXISTS idx_documents_owner_updated ON documents(owner_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_templates_owner_created ON templates(owner_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_activity_user_created ON activity_logs(user_id, created_at DESC);
+    """
 
-            CREATE TABLE IF NOT EXISTS templates (
-                id TEXT PRIMARY KEY,
-                owner_id TEXT,
-                name TEXT NOT NULL,
-                doc_id TEXT NOT NULL,
-                placeholders_json TEXT NOT NULL DEFAULT '[]',
-                created_at REAL NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS activity_logs (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                doc_id TEXT,
-                file_name TEXT,
-                action TEXT NOT NULL,
-                details TEXT NOT NULL DEFAULT '',
-                version INTEGER NOT NULL DEFAULT 0,
-                created_at REAL NOT NULL
-            );
-            """
-        )
-        # Safe column migration for existing DBs created before login_count/last_login_at/role
-        cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
-        if "login_count" not in cols:
-            conn.execute("ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 1")
-        if "last_login_at" not in cols:
-            conn.execute("ALTER TABLE users ADD COLUMN last_login_at REAL")
-        if "role" not in cols:
-            conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+    def _op(conn: _DBSession) -> None:
+        if USE_POSTGRES:
+            conn.executescript(schema_pg)
+        else:
+            conn.executescript(schema_sqlite)
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            if "login_count" not in cols:
+                conn.execute("ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 1")
+            if "last_login_at" not in cols:
+                conn.execute("ALTER TABLE users ADD COLUMN last_login_at REAL")
+            if "role" not in cols:
+                conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
         conn.commit()
-    finally:
-        conn.close()
+
+    _with_write(_op)
 
 
 init_db()
@@ -163,8 +357,8 @@ def decode_token(token: str | None) -> Optional[dict[str, Any]]:
         return None
 
 
-def _serialize_user(row: sqlite3.Row) -> dict[str, Any]:
-    keys = row.keys()
+def _serialize_user(row: Any) -> dict[str, Any]:
+    keys = set(row.keys())
     email_clean = (row["email"] or "").strip().lower()
     stored_role = row["role"] if "role" in keys and row["role"] else "user"
     is_owner = (email_clean in ADMIN_EMAILS) or (stored_role == "owner")
@@ -182,6 +376,25 @@ def _serialize_user(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+def _insert_activity_tx(
+    conn: _DBSession,
+    user_id: str,
+    action: str,
+    details: str = "",
+    doc_id: str | None = None,
+    file_name: str | None = None,
+    version: int = 0,
+    created_at: float | None = None,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO activity_logs (id, user_id, doc_id, file_name, action, details, version, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (uuid.uuid4().hex[:12], user_id, doc_id, file_name, action, details, version, created_at or time.time()),
+    )
+
+
 def record_activity(
     user_id: str,
     action: str,
@@ -190,93 +403,89 @@ def record_activity(
     file_name: str | None = None,
     version: int = 0,
 ) -> None:
-    conn = _get_conn()
-    try:
-        conn.execute(
-            """
-            INSERT INTO activity_logs (id, user_id, doc_id, file_name, action, details, version, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (uuid.uuid4().hex[:12], user_id, doc_id, file_name, action, details, version, time.time()),
-        )
+    def _op(conn: _DBSession) -> None:
+        _insert_activity_tx(conn, user_id, action, details, doc_id, file_name, version)
         conn.commit()
-    finally:
-        conn.close()
+
+    _with_write(_op)
 
 
 def list_user_activity(user_id: str, limit: int = 30) -> list[dict[str, Any]]:
-    conn = _get_conn()
-    try:
+    with _db() as conn:
         rows = conn.execute(
             "SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
             (user_id, limit),
         ).fetchall()
         return [dict(r) for r in rows]
-    finally:
-        conn.close()
 
 
 def get_user_stats(user_id: str) -> dict[str, Any]:
-    conn = _get_conn()
-    try:
-        doc_count = conn.execute("SELECT COUNT(*) FROM documents WHERE owner_id = ?", (user_id,)).fetchone()[0]
+    with _db() as conn:
+        doc_count = conn.execute("SELECT COUNT(*) AS cnt FROM documents WHERE owner_id = ?", (user_id,)).fetchone()["cnt"]
         edit_count = conn.execute(
-            "SELECT COUNT(*) FROM activity_logs WHERE user_id = ? AND action IN ('edit', 'stamp', 'organize', 'replace_image')",
+            "SELECT COUNT(*) AS cnt FROM activity_logs WHERE user_id = ? AND action IN ('edit', 'stamp', 'organize', 'replace_image')",
             (user_id,),
-        ).fetchone()[0]
-        tpl_count = conn.execute("SELECT COUNT(*) FROM templates WHERE owner_id = ?", (user_id,)).fetchone()[0]
-        return {"documents": doc_count, "edits": edit_count, "templates": tpl_count}
-    finally:
-        conn.close()
+        ).fetchone()["cnt"]
+        tpl_count = conn.execute("SELECT COUNT(*) AS cnt FROM templates WHERE owner_id = ?", (user_id,)).fetchone()["cnt"]
+        return {"documents": int(doc_count), "edits": int(edit_count), "templates": int(tpl_count)}
 
 
 def register_user(name: str, email: str, password: str) -> dict[str, Any]:
     clean_email = email.strip().lower()
     if len(password) < 6:
         raise ValueError("Password must be at least 6 characters.")
-    conn = _get_conn()
-    try:
+    pwd_hash = hash_password(password)
+    uid = uuid.uuid4().hex[:12]
+    now = time.time()
+    role = "owner" if clean_email in ADMIN_EMAILS else "user"
+    disp_name = name.strip() or clean_email.split("@")[0]
+
+    def _op(conn: _DBSession) -> dict[str, Any]:
         existing = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
         if existing:
             raise ValueError("An account with this email already exists.")
-        uid = uuid.uuid4().hex[:12]
-        now = time.time()
-        role = "owner" if clean_email in ADMIN_EMAILS else "user"
         conn.execute(
             "INSERT INTO users (id, name, email, password_hash, provider, role, login_count, last_login_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
-            (uid, name.strip() or clean_email.split("@")[0], clean_email, hash_password(password), "local", role, now, now),
+            (uid, disp_name, clean_email, pwd_hash, "local", role, now, now),
         )
+        _insert_activity_tx(conn, uid, "register", f"Registered account ({clean_email})", created_at=now)
         conn.commit()
         row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-        user = _serialize_user(row)
-        record_activity(uid, "register", f"Registered account ({clean_email})")
-        return {"user": user, "token": create_token(user)}
-    finally:
-        conn.close()
+        return _serialize_user(row)
+
+    user = _with_write(_op)
+    _cache_set_user(user)
+    return {"user": user, "token": create_token(user)}
 
 
 def login_user(email: str, password: str) -> dict[str, Any]:
     clean_email = email.strip().lower()
-    conn = _get_conn()
-    try:
+    # Read & verify PBKDF2 outside SQLite write lock so concurrent logins run PBKDF2 in parallel across threads.
+    with _db() as conn:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
-        if not row or not verify_password(password, row["password_hash"]):
-            raise ValueError("Invalid email or password.")
+    if not row or not verify_password(password, row["password_hash"]):
+        raise ValueError("Invalid email or password.")
+
+    uid = row["id"]
+    now = time.time()
+
+    def _op(conn: _DBSession) -> dict[str, Any]:
         conn.execute(
             "UPDATE users SET login_count = COALESCE(login_count, 0) + 1, last_login_at = ? WHERE id = ?",
-            (time.time(), row["id"]),
+            (now, uid),
         )
+        _insert_activity_tx(conn, uid, "login", "Signed in with email & password", created_at=now)
         conn.commit()
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
-        user = _serialize_user(row)
-        record_activity(user["id"], "login", "Signed in with email & password")
-        return {"user": user, "token": create_token(user)}
-    finally:
-        conn.close()
+        updated = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+        return _serialize_user(updated)
+
+    user = _with_write(_op)
+    _cache_set_user(user)
+    return {"user": user, "token": create_token(user)}
 
 
 def login_with_google_credential(id_token: str) -> dict[str, Any]:
-    """Verify Google OAuth ID token via Google tokeninfo and upsert user in SQLite."""
+    """Verify Google OAuth ID token via Google tokeninfo and upsert user cleanly."""
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     if not id_token.strip():
         raise ValueError("Missing Google credential token.")
@@ -299,16 +508,17 @@ def login_with_google_credential(id_token: str) -> dict[str, Any]:
     avatar = info.get("picture")
     now = time.time()
 
-    conn = _get_conn()
-    try:
+    def _op(conn: _DBSession) -> dict[str, Any]:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if row:
+            uid = row["id"]
             conn.execute(
                 "UPDATE users SET name = ?, avatar_url = ?, provider = 'google', login_count = COALESCE(login_count, 0) + 1, last_login_at = ? WHERE id = ?",
-                (name, avatar, now, row["id"]),
+                (name, avatar, now, uid),
             )
+            _insert_activity_tx(conn, uid, "login", "Signed in with Google OAuth", created_at=now)
             conn.commit()
-            row = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         else:
             uid = uuid.uuid4().hex[:12]
             role = "owner" if email in ADMIN_EMAILS else "user"
@@ -316,22 +526,27 @@ def login_with_google_credential(id_token: str) -> dict[str, Any]:
                 "INSERT INTO users (id, name, email, password_hash, provider, role, avatar_url, login_count, last_login_at, created_at) VALUES (?, ?, ?, NULL, 'google', ?, ?, 1, ?, ?)",
                 (uid, name, email, role, avatar, now, now),
             )
+            _insert_activity_tx(conn, uid, "login", "Signed in with Google OAuth", created_at=now)
             conn.commit()
             row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-        user = _serialize_user(row)
-        record_activity(user["id"], "login", "Signed in with Google OAuth")
-        return {"user": user, "token": create_token(user)}
-    finally:
-        conn.close()
+        return _serialize_user(row)
+
+    user = _with_write(_op)
+    _cache_set_user(user)
+    return {"user": user, "token": create_token(user)}
 
 
 def get_user_by_id(user_id: str) -> Optional[dict[str, Any]]:
-    conn = _get_conn()
-    try:
+    cached = _cache_get_user(user_id)
+    if cached is not None:
+        return cached
+    with _db() as conn:
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-        return _serialize_user(row) if row else None
-    finally:
-        conn.close()
+        if not row:
+            return None
+        user = _serialize_user(row)
+        _cache_set_user(user)
+        return user
 
 
 def upsert_document_record(
@@ -343,9 +558,9 @@ def upsert_document_record(
     owner_id: str,
     thumbnail_url: str | None = None,
 ) -> None:
-    conn = _get_conn()
     now = time.time()
-    try:
+
+    def _op(conn: _DBSession) -> None:
         existing = conn.execute("SELECT doc_id FROM documents WHERE doc_id = ?", (doc_id,)).fetchone()
         if existing:
             conn.execute(
@@ -367,56 +582,51 @@ def upsert_document_record(
                 (doc_id, owner_id, file_name, doc_type, version, max_version, thumbnail_url, now, now),
             )
         conn.commit()
-    finally:
-        conn.close()
+
+    _with_write(_op)
 
 
 def list_documents_for_user(owner_id: str, limit: int = 50) -> list[dict[str, Any]]:
-    conn = _get_conn()
-    try:
+    with _db() as conn:
         rows = conn.execute(
             "SELECT * FROM documents WHERE owner_id = ? ORDER BY updated_at DESC LIMIT ?",
             (owner_id, limit),
         ).fetchall()
         return [dict(r) for r in rows]
-    finally:
-        conn.close()
 
 
 def delete_document_record(doc_id: str) -> None:
-    conn = _get_conn()
-    try:
+    def _op(conn: _DBSession) -> None:
         conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
         conn.commit()
-    finally:
-        conn.close()
+
+    _with_write(_op)
 
 
 def save_template_record(name: str, doc_id: str, placeholders: list[str], owner_id: str) -> dict[str, Any]:
     tid = uuid.uuid4().hex[:10]
     now = time.time()
-    conn = _get_conn()
-    try:
+
+    def _op(conn: _DBSession) -> None:
         conn.execute(
             "INSERT INTO templates (id, owner_id, name, doc_id, placeholders_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (tid, owner_id, name, doc_id, json.dumps(placeholders), now),
         )
+        _insert_activity_tx(conn, owner_id, "template", f"Saved template '{name}'", doc_id=doc_id, created_at=now)
         conn.commit()
-        record_activity(owner_id, "template", f"Saved template '{name}'", doc_id=doc_id)
-        return {
-            "id": tid,
-            "name": name,
-            "doc_id": doc_id,
-            "placeholders": placeholders,
-            "created_at": now,
-        }
-    finally:
-        conn.close()
+
+    _with_write(_op)
+    return {
+        "id": tid,
+        "name": name,
+        "doc_id": doc_id,
+        "placeholders": placeholders,
+        "created_at": now,
+    }
 
 
 def list_template_records(owner_id: str) -> list[dict[str, Any]]:
-    conn = _get_conn()
-    try:
+    with _db() as conn:
         rows = conn.execute(
             "SELECT * FROM templates WHERE owner_id = ? ORDER BY created_at DESC",
             (owner_id,),
@@ -431,13 +641,10 @@ def list_template_records(owner_id: str) -> list[dict[str, Any]]:
             }
             for r in rows
         ]
-    finally:
-        conn.close()
 
 
 def get_template_record(template_id: str) -> Optional[dict[str, Any]]:
-    conn = _get_conn()
-    try:
+    with _db() as conn:
         r = conn.execute("SELECT * FROM templates WHERE id = ?", (template_id,)).fetchone()
         if not r:
             return None
@@ -449,8 +656,6 @@ def get_template_record(template_id: str) -> Optional[dict[str, Any]]:
             "placeholders": json.loads(r["placeholders_json"] or "[]"),
             "created_at": r["created_at"],
         }
-    finally:
-        conn.close()
 
 
 # --- Owner / Admin Telemetry & User Directory ---
@@ -458,8 +663,7 @@ def get_template_record(template_id: str) -> Optional[dict[str, Any]]:
 
 def admin_list_users_overview() -> dict[str, Any]:
     """Return complete registered-user directory, login metrics, tools used, and system activity logs."""
-    conn = _get_conn()
-    try:
+    with _db() as conn:
         user_rows = conn.execute("SELECT * FROM users ORDER BY created_at DESC").fetchall()
 
         doc_counts = {
@@ -568,13 +772,10 @@ def admin_list_users_overview() -> dict[str, Any]:
             "users": users_out,
             "recent_activity": [dict(r) for r in recent_rows],
         }
-    finally:
-        conn.close()
 
 
 def admin_get_user_detail(target_user_id: str) -> dict[str, Any]:
-    conn = _get_conn()
-    try:
+    with _db() as conn:
         row = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
         if not row:
             raise ValueError("User not found.")
@@ -587,14 +788,12 @@ def admin_get_user_detail(target_user_id: str) -> dict[str, Any]:
             "SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 150",
             (target_user_id,),
         ).fetchall()
-        return {
-            "user": user,
-            "stats": get_user_stats(target_user_id),
-            "documents": [dict(d) for d in docs],
-            "activity": [dict(l) for l in logs],
-        }
-    finally:
-        conn.close()
+    return {
+        "user": user,
+        "stats": get_user_stats(target_user_id),
+        "documents": [dict(d) for d in docs],
+        "activity": [dict(l) for l in logs],
+    }
 
 
 def admin_create_manual_user(
@@ -611,43 +810,48 @@ def admin_create_manual_user(
     if len(raw_pwd) < 6:
         raise ValueError("Password must be at least 6 characters.")
     final_role = "owner" if (clean_email in ADMIN_EMAILS or role == "owner") else "user"
+    pwd_hash = hash_password(raw_pwd)
+    uid = uuid.uuid4().hex[:12]
+    now = time.time()
 
-    conn = _get_conn()
-    try:
+    def _op(conn: _DBSession) -> dict[str, Any]:
         existing = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
         if existing:
             raise ValueError("A user with this email is already registered.")
-        uid = uuid.uuid4().hex[:12]
-        now = time.time()
         conn.execute(
             """
             INSERT INTO users (id, name, email, password_hash, provider, role, login_count, last_login_at, created_at)
             VALUES (?, ?, ?, ?, 'local', ?, 0, NULL, ?)
             """,
-            (uid, name.strip() or clean_email.split("@")[0], clean_email, hash_password(raw_pwd), final_role, now),
+            (uid, name.strip() or clean_email.split("@")[0], clean_email, pwd_hash, final_role, now),
         )
+        _insert_activity_tx(conn, uid, "admin_added", f"Manually added to registry by {created_by or 'owner'}", created_at=now)
         conn.commit()
         row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-        record_activity(uid, "admin_added", f"Manually added to registry by {created_by or 'owner'}")
         return _serialize_user(row)
-    finally:
-        conn.close()
+
+    user = _with_write(_op)
+    _cache_set_user(user)
+    return user
 
 
 def admin_set_user_role(target_user_id: str, new_role: str) -> dict[str, Any]:
     if new_role not in ("user", "owner"):
         raise ValueError("Role must be 'user' or 'owner'.")
-    conn = _get_conn()
-    try:
+
+    def _op(conn: _DBSession) -> dict[str, Any]:
         row = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
         if not row:
             raise ValueError("User not found.")
         if row["email"].strip().lower() in ADMIN_EMAILS and new_role != "owner":
             raise ValueError("Primary owner account cannot be demoted.")
         conn.execute("UPDATE users SET role = ? WHERE id = ?", (new_role, target_user_id))
+        _insert_activity_tx(conn, target_user_id, "role_updated", f"Account role set to {new_role}")
         conn.commit()
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
-        record_activity(target_user_id, "role_updated", f"Account role set to {new_role}")
         return _serialize_user(updated)
-    finally:
-        conn.close()
+
+    user = _with_write(_op)
+    _cache_invalidate_user(target_user_id)
+    _cache_set_user(user)
+    return user

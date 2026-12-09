@@ -11,6 +11,14 @@ services:
         generateValue: true
       - key: DOCMODIFY_STORAGE_DIR
         value: /app/storage
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: MAX_UPLOAD_MB
+        value: "35"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
       - key: ALLOWED_ORIGINS
         value: "*"
       - key: DOCMODIFY_ADMIN_EMAILS

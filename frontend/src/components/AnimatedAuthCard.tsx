@@ -269,40 +269,42 @@ function AnimatedMascot({
           </motion.g>
 
           {/* Left Hand (raises smoothly to cover left eye on password focus) */}
-          <motion.g
-            animate={
-              handsCovering
-                ? { x: 16, y: -74, rotate: 18 }
-                : peeking
-                ? { x: 14, y: -56, rotate: 8 }
-                : { x: 0, y: 0, rotate: 0 }
-            }
-            transition={{ type: "spring", stiffness: 250, damping: 20 }}
-            style={{ originX: "68px", originY: "145px" }}
-          >
-            <rect x="48" y="132" width="38" height="32" rx="16" fill="#e11d48" stroke="#ffffff" strokeWidth="2.5" />
-            <line x1="60" y1="138" x2="60" y2="148" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-            <line x1="68" y1="136" x2="68" y2="148" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-            <line x1="76" y1="138" x2="76" y2="148" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-          </motion.g>
+          <g transform="translate(67, 148)">
+            <motion.g
+              animate={
+                handsCovering
+                  ? { x: 20, y: -78, rotate: 14 }
+                  : peeking
+                  ? { x: 20, y: -78, rotate: 14 }
+                  : { x: 0, y: 0, rotate: 0 }
+              }
+              transition={{ type: "spring", stiffness: 250, damping: 20 }}
+            >
+              <rect x="-19" y="-16" width="38" height="32" rx="16" fill="#e11d48" stroke="#ffffff" strokeWidth="2.5" />
+              <line x1="-8" y1="-10" x2="-8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
+              <line x1="0" y1="-12" x2="0" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
+              <line x1="8" y1="-10" x2="8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
+            </motion.g>
+          </g>
 
-          {/* Right Hand (covers right eye; lowers/parts slightly when peeking) */}
-          <motion.g
-            animate={
-              handsCovering
-                ? { x: -16, y: -74, rotate: -18 }
-                : peeking
-                ? { x: -8, y: -22, rotate: -6 }
-                : { x: 0, y: 0, rotate: 0 }
-            }
-            transition={{ type: "spring", stiffness: 250, damping: 20 }}
-            style={{ originX: "152px", originY: "145px" }}
-          >
-            <rect x="134" y="132" width="38" height="32" rx="16" fill="#e11d48" stroke="#ffffff" strokeWidth="2.5" />
-            <line x1="144" y1="138" x2="144" y2="148" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-            <line x1="152" y1="136" x2="152" y2="148" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-            <line x1="160" y1="138" x2="160" y2="148" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-          </motion.g>
+          {/* Right Hand (covers right eye; lowers when peeking) */}
+          <g transform="translate(153, 148)">
+            <motion.g
+              animate={
+                handsCovering
+                  ? { x: -20, y: -78, rotate: -14 }
+                  : peeking
+                  ? { x: -8, y: -26, rotate: -6 }
+                  : { x: 0, y: 0, rotate: 0 }
+              }
+              transition={{ type: "spring", stiffness: 250, damping: 20 }}
+            >
+              <rect x="-19" y="-16" width="38" height="32" rx="16" fill="#e11d48" stroke="#ffffff" strokeWidth="2.5" />
+              <line x1="-8" y1="-10" x2="-8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
+              <line x1="0" y1="-12" x2="0" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
+              <line x1="8" y1="-10" x2="8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
+            </motion.g>
+          </g>
         </svg>
       </motion.div>
     </div>

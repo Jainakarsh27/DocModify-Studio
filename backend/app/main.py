@@ -1,20 +1,26 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
 import os
 import shutil
+import threading
+import time
 import uuid
+from collections import deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import anyio
 import pymupdf as fitz
 from docx import Document
 from docx.shared import Pt, RGBColor
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from app.models import (
     AdminCreateUserRequest,
@@ -39,6 +45,7 @@ from app.services.advanced_pdf import (
 )
 from app.services.ai_planner import plan_edits
 from app.services.auth_service import (
+    USE_POSTGRES,
     admin_create_manual_user,
     admin_get_user_detail,
     admin_list_users_overview,
@@ -75,7 +82,88 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 STORAGE_DIR = Path(os.getenv("DOCMODIFY_STORAGE_DIR", str(BASE_DIR / "storage")))
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="DocModify Studio — Exact-Format Document Platform", version="2.0.0")
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "35")) * 1024 * 1024
+RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").strip().lower() not in ("0", "false", "no")
+RATE_LIMIT_AUTH_PER_MIN = int(os.getenv("RATE_LIMIT_AUTH_PER_MIN", "600"))
+RATE_LIMIT_HEAVY_PER_MIN = int(os.getenv("RATE_LIMIT_HEAVY_PER_MIN", "300"))
+RATE_LIMIT_GENERAL_PER_MIN = int(os.getenv("RATE_LIMIT_GENERAL_PER_MIN", "2400"))
+
+# MuPDF (fitz) C-contexts share process globals; guard within-process threads while multi-worker processes scale across cores.
+_PDF_ENGINE_LOCK = threading.RLock()
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: dict[str, deque[float]] = {}
+
+
+def _cleanup_stale_storage(max_age_seconds: int = 7200) -> None:
+    """Purge orphaned temp tool/bulk/_tmp folders older than 2 hours without touching Vault docs."""
+    cutoff = time.time() - max_age_seconds
+    try:
+        for entry in STORAGE_DIR.iterdir():
+            if not entry.is_dir():
+                continue
+            if entry.name.startswith(("tool_", "bulk_")):
+                try:
+                    if entry.stat().st_mtime < cutoff:
+                        shutil.rmtree(entry, ignore_errors=True)
+                except Exception:
+                    pass
+            elif entry.name == "_tmp":
+                for sub in entry.iterdir():
+                    try:
+                        if sub.stat().st_mtime < cutoff:
+                            sub.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+
+
+def _save_upload_limited(upload: UploadFile, dest: Path, max_bytes: int = MAX_UPLOAD_BYTES) -> int:
+    """Stream upload in 1 MB chunks, enforcing hard max size limit cleanly."""
+    written = 0
+    with dest.open("wb") as out:
+        while True:
+            chunk = upload.file.read(1024 * 1024)
+            if not chunk:
+                break
+            written += len(chunk)
+            if written > max_bytes:
+                out.close()
+                dest.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB.",
+                )
+            out.write(chunk)
+    return written
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI):
+    try:
+        limiter = anyio.to_thread.current_default_thread_limiter()
+        limiter.total_tokens = int(os.getenv("ANYIO_THREADS", "128"))
+    except Exception:
+        pass
+    _cleanup_stale_storage()
+
+    async def _periodic_cleanup():
+        while True:
+            await asyncio.sleep(900)
+            await anyio.to_thread.run_sync(_cleanup_stale_storage)
+
+    task = asyncio.create_task(_periodic_cleanup())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+app = FastAPI(
+    title="DocModify Studio — Exact-Format Document Platform",
+    version="2.1.0",
+    lifespan=_lifespan,
+)
 
 _raw_origins = os.getenv("ALLOWED_ORIGINS", "*").strip()
 _cors_origins = ["*"] if _raw_origins in ("", "*") else [o.strip() for o in _raw_origins.split(",") if o.strip()]
@@ -87,6 +175,40 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    if not RATE_LIMIT_ENABLED or path == "/api/health" or request.method == "OPTIONS":
+        return await call_next(request)
+
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    client_ip = xff or (request.client.host if request.client else "unknown")
+
+    if path.startswith("/api/auth/"):
+        bucket_type, limit = "auth", RATE_LIMIT_AUTH_PER_MIN
+    elif any(path.startswith(p) for p in ("/api/upload", "/api/edit", "/api/tools/", "/api/pdf/")):
+        bucket_type, limit = "heavy", RATE_LIMIT_HEAVY_PER_MIN
+    else:
+        bucket_type, limit = "gen", RATE_LIMIT_GENERAL_PER_MIN
+
+    key = f"{client_ip}:{bucket_type}"
+    now = time.time()
+    cutoff = now - 60.0
+    with _RATE_LOCK:
+        if len(_RATE_BUCKETS) > 50_000:
+            _RATE_BUCKETS.clear()
+        dq = _RATE_BUCKETS.setdefault(key, deque())
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded. Please wait a moment and try again."},
+            )
+        dq.append(now)
+    return await call_next(request)
 
 SUPPORTED_EXTS: dict[str, DocType] = {
     ".pdf": "pdf",
@@ -156,14 +278,15 @@ def _save_meta(doc_id: str, meta: dict[str, Any]) -> None:
 def _build_preview(doc_id: str, file_path: Path, doc_type: DocType, version: int) -> dict[str, Any]:
     preview_dir = _doc_dir(doc_id) / f"preview_v{version}"
     if doc_type == "pdf":
-        structure = extract_pdf_structure(file_path)
-        img_names = render_pdf_previews(file_path, preview_dir)
-        image_urls = [f"/api/preview/{doc_id}/{version}/{name}" for name in img_names]
-        orig_urls = [f"/api/preview/{doc_id}/0/{name}" for name in img_names]
-        emb_raw = structure.get("embedded_images", [])
-        emb_thumbs = render_embedded_image_thumbnails(
-            file_path, preview_dir, [int(e["xref"]) for e in emb_raw]
-        )
+        with _PDF_ENGINE_LOCK:
+            structure = extract_pdf_structure(file_path)
+            img_names = render_pdf_previews(file_path, preview_dir)
+            image_urls = [f"/api/preview/{doc_id}/{version}/{name}" for name in img_names]
+            orig_urls = [f"/api/preview/{doc_id}/0/{name}" for name in img_names]
+            emb_raw = structure.get("embedded_images", [])
+            emb_thumbs = render_embedded_image_thumbnails(
+                file_path, preview_dir, [int(e["xref"]) for e in emb_raw]
+            )
         embedded_images = [
             {
                 **e,
@@ -283,8 +406,13 @@ def _register_document(
 # --- Public Health & Auth Endpoints ---
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": "DocModify Studio"}
+def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "DocModify Studio",
+        "database": "postgresql" if USE_POSTGRES else "sqlite_wal",
+        "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+    }
 
 
 @app.post("/api/auth/register")
@@ -336,7 +464,7 @@ def list_fonts(user: dict[str, Any] = Depends(require_current_user)) -> dict[str
 
 
 @app.post("/api/fonts/upload")
-async def upload_custom_font(
+def upload_custom_font(
     file: UploadFile = File(...),
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
@@ -345,8 +473,7 @@ async def upload_custom_font(
         raise HTTPException(status_code=400, detail="Only .ttf or .otf font files are supported.")
     CUSTOM_FONTS_DIR.mkdir(parents=True, exist_ok=True)
     dest = CUSTOM_FONTS_DIR / fname
-    with dest.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    _save_upload_limited(file, dest, max_bytes=15 * 1024 * 1024)
     entries = scan_local_fonts()
     record_activity(user["id"], "font_upload", f"Installed custom font {fname}")
     return {
@@ -374,7 +501,7 @@ def get_preview_asset(
 
 
 @app.post("/api/upload")
-async def upload_document(
+def upload_document(
     file: UploadFile = File(...),
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
@@ -388,9 +515,8 @@ async def upload_document(
     temp_dir = STORAGE_DIR / "_tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
     tmp_path = temp_dir / f"{uuid.uuid4().hex}{ext}"
-    with tmp_path.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
     try:
+        _save_upload_limited(file, tmp_path)
         return _register_document(tmp_path, fname, SUPPORTED_EXTS[ext], owner_id=user["id"])
     finally:
         tmp_path.unlink(missing_ok=True)
@@ -663,7 +789,8 @@ def edit_document(
         raise HTTPException(status_code=404, detail="Current document file missing.")
 
     if doc_type == "pdf":
-        structure = extract_pdf_structure(current_file)
+        with _PDF_ENGINE_LOCK:
+            structure = extract_pdf_structure(current_file)
     elif doc_type == "docx":
         structure = extract_docx_structure(current_file)
     elif doc_type == "xlsx":
@@ -709,7 +836,8 @@ def edit_document(
     out_file = d_dir / f"v{next_ver}{ext}"
 
     if doc_type == "pdf":
-        changes = apply_pdf_operations(current_file, out_file, operations)
+        with _PDF_ENGINE_LOCK:
+            changes = apply_pdf_operations(current_file, out_file, operations)
     elif doc_type == "docx":
         changes = apply_docx_operations(current_file, out_file, operations)
     elif doc_type == "xlsx":
@@ -939,7 +1067,7 @@ def api_duplicate_document(
 
 
 @app.post("/api/tools/merge")
-async def tool_merge_pdfs(
+def tool_merge_pdfs(
     files: list[UploadFile] = File(...),
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
@@ -951,17 +1079,17 @@ async def tool_merge_pdfs(
     in_paths: list[Path] = []
     for idx, uf in enumerate(files):
         p = job_dir / f"in_{idx}.pdf"
-        with p.open("wb") as f:
-            shutil.copyfileobj(uf.file, f)
+        _save_upload_limited(uf, p)
         in_paths.append(p)
     out_path = job_dir / "merged.pdf"
-    stats = merge_pdfs(in_paths, out_path)
+    with _PDF_ENGINE_LOCK:
+        stats = merge_pdfs(in_paths, out_path)
     reg = _register_document(out_path, "Merged_Document.pdf", "pdf", owner_id=user["id"])
     return {**stats, **reg}
 
 
 @app.post("/api/tools/split")
-async def tool_split_pdf(
+def tool_split_pdf(
     file: UploadFile = File(...),
     ranges: str = Form(default=""),
     user: dict[str, Any] = Depends(require_current_user),
@@ -970,12 +1098,12 @@ async def tool_split_pdf(
     job_dir = STORAGE_DIR / f"tool_{job_id}"
     job_dir.mkdir(parents=True, exist_ok=True)
     in_path = job_dir / "input.pdf"
-    with in_path.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    _save_upload_limited(file, in_path)
     is_range = bool(ranges.strip())
     out_name = "Split_Pages.pdf" if is_range else "Split_Pages.zip"
     out_path = job_dir / out_name
-    stats = split_pdf(in_path, out_path, ranges=ranges)
+    with _PDF_ENGINE_LOCK:
+        stats = split_pdf(in_path, out_path, ranges=ranges)
     if is_range:
         reg = _register_document(out_path, out_name, "pdf", owner_id=user["id"])
         return {**stats, **reg}
@@ -1002,7 +1130,7 @@ def download_tool_artifact(
 
 
 @app.post("/api/tools/compress")
-async def tool_compress_pdf(
+def tool_compress_pdf(
     file: UploadFile = File(...),
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
@@ -1010,16 +1138,16 @@ async def tool_compress_pdf(
     job_dir = STORAGE_DIR / f"tool_{job_id}"
     job_dir.mkdir(parents=True, exist_ok=True)
     in_path = job_dir / "input.pdf"
-    with in_path.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    _save_upload_limited(file, in_path)
     out_path = job_dir / "compressed.pdf"
-    stats = compress_pdf(in_path, out_path)
+    with _PDF_ENGINE_LOCK:
+        stats = compress_pdf(in_path, out_path)
     reg = _register_document(out_path, f"Compressed_{file.filename or 'Document.pdf'}", "pdf", owner_id=user["id"])
     return {**stats, **reg}
 
 
 @app.post("/api/tools/pdf-to-word")
-async def tool_pdf_to_word(
+def tool_pdf_to_word(
     file: UploadFile = File(...),
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
@@ -1027,17 +1155,17 @@ async def tool_pdf_to_word(
     job_dir = STORAGE_DIR / f"tool_{job_id}"
     job_dir.mkdir(parents=True, exist_ok=True)
     in_path = job_dir / "input.pdf"
-    with in_path.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    _save_upload_limited(file, in_path)
     stem = Path(file.filename or "Document").stem
     out_path = job_dir / f"{stem}.docx"
-    stats = pdf_to_word(in_path, out_path)
+    with _PDF_ENGINE_LOCK:
+        stats = pdf_to_word(in_path, out_path)
     reg = _register_document(out_path, f"{stem}.docx", "docx", owner_id=user["id"])
     return {**stats, **reg}
 
 
 @app.post("/api/tools/word-to-pdf")
-async def tool_word_to_pdf(
+def tool_word_to_pdf(
     file: UploadFile = File(...),
     user: dict[str, Any] = Depends(require_current_user),
 ) -> dict[str, Any]:
@@ -1045,11 +1173,11 @@ async def tool_word_to_pdf(
     job_dir = STORAGE_DIR / f"tool_{job_id}"
     job_dir.mkdir(parents=True, exist_ok=True)
     in_path = job_dir / "input.docx"
-    with in_path.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    _save_upload_limited(file, in_path)
     stem = Path(file.filename or "Document").stem
     out_path = job_dir / f"{stem}.pdf"
-    stats = word_to_pdf(in_path, out_path)
+    with _PDF_ENGINE_LOCK:
+        stats = word_to_pdf(in_path, out_path)
     reg = _register_document(out_path, f"{stem}.pdf", "pdf", owner_id=user["id"])
     return {**stats, **reg}
 
@@ -1115,7 +1243,8 @@ def api_organize_pdf(
     next_ver = int(meta.get("version", 0)) + 1
     out_file = d_dir / f"v{next_ver}{meta['ext']}"
     try:
-        stats = organize_pdf_pages(current_file, out_file, page_order=req.page_order, rotations=req.rotations)
+        with _PDF_ENGINE_LOCK:
+            stats = organize_pdf_pages(current_file, out_file, page_order=req.page_order, rotations=req.rotations)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     res = _commit_new_version(doc_id, user["id"], meta, out_file, "Organized PDF pages", "Page Organizer", "organize")
@@ -1123,7 +1252,7 @@ def api_organize_pdf(
 
 
 @app.post("/api/pdf/{doc_id}/stamp-image")
-async def api_stamp_image(
+def api_stamp_image(
     doc_id: str,
     image: UploadFile = File(...),
     page: int = Form(default=1),
@@ -1141,18 +1270,18 @@ async def api_stamp_image(
     out_file = d_dir / f"v{next_ver}{meta['ext']}"
 
     tmp_img = d_dir / f"_stamp_{uuid.uuid4().hex}.png"
-    with tmp_img.open("wb") as f:
-        shutil.copyfileobj(image.file, f)
+    _save_upload_limited(image, tmp_img, max_bytes=15 * 1024 * 1024)
     try:
-        info = stamp_image_on_pdf(
-            current_file,
-            out_file,
-            tmp_img,
-            page_num=page,
-            x_pct=x_pct,
-            y_pct=y_pct,
-            width_pct=width_pct,
-        )
+        with _PDF_ENGINE_LOCK:
+            info = stamp_image_on_pdf(
+                current_file,
+                out_file,
+                tmp_img,
+                page_num=page,
+                x_pct=x_pct,
+                y_pct=y_pct,
+                width_pct=width_pct,
+            )
     finally:
         tmp_img.unlink(missing_ok=True)
 
@@ -1163,7 +1292,7 @@ async def api_stamp_image(
 
 
 @app.post("/api/pdf/{doc_id}/replace-image")
-async def api_replace_embedded_image(
+def api_replace_embedded_image(
     doc_id: str,
     xref: int = Form(...),
     page: int = Form(default=1),
@@ -1180,16 +1309,16 @@ async def api_replace_embedded_image(
 
     ext_img = Path(image.filename or "replacement.png").suffix.lower() or ".png"
     tmp_img = d_dir / f"_repl_{uuid.uuid4().hex}{ext_img}"
-    with tmp_img.open("wb") as f:
-        shutil.copyfileobj(image.file, f)
+    _save_upload_limited(image, tmp_img, max_bytes=15 * 1024 * 1024)
     try:
-        info = replace_embedded_image_in_pdf(
-            current_file,
-            out_file,
-            xref=xref,
-            new_image_path=tmp_img,
-            page_num=page,
-        )
+        with _PDF_ENGINE_LOCK:
+            info = replace_embedded_image_in_pdf(
+                current_file,
+                out_file,
+                xref=xref,
+                new_image_path=tmp_img,
+                page_num=page,
+            )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     finally:
