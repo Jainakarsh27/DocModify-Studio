@@ -31,7 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       lang="en"
       className={`${jakarta.variable} ${inter.variable} ${jetbrains.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-gradient-to-br from-[#ffd6e0] via-[#ffffff] to-[#d9f9f3] dark:from-[#090a0c] dark:via-[#101316] dark:to-[#081715] text-slate-900 dark:text-slate-100 transition-colors">
+      <body className="min-h-full flex flex-col bg-[#f6f7f9] dark:bg-[#0d0f13] text-slate-900 dark:text-slate-100 transition-colors">
         <AppProvider>
           <AppNavbar />
           <div className="flex-1 flex flex-col">{children}</div>

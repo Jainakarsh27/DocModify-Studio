@@ -167,6 +167,16 @@ def _db() -> _DBSession:
     return _DBSession(None)
 
 
+def check_db_ready() -> bool:
+    """Verify PostgreSQL/SQLite connectivity cleanly with SELECT 1."""
+    try:
+        with _db() as conn:
+            conn.execute("SELECT 1").fetchone()
+        return True
+    except Exception:
+        return False
+
+
 def _with_write(fn: Callable[[_DBSession], T]) -> T:
     """Execute write transaction safely with serialization + retry backoff on SQLite."""
     if USE_POSTGRES:

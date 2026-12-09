@@ -153,35 +153,29 @@ export default function LandingHomePage() {
 
   return (
     <div className="relative overflow-hidden">
-      {/* Warm Rose & Mint Mesh Background */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(ellipse_at_top_left,_rgba(244,63,94,0.16),transparent_55%),radial-gradient(ellipse_at_top_right,_rgba(16,185,129,0.16),transparent_55%)]" />
-
-      {/* Hero Section */}
-      <section className="relative mx-auto max-w-[1380px] px-4 sm:px-6 pt-10 pb-16 lg:pt-14 lg:pb-20">
+      {/* Clean Architectural Light Workspace Hero */}
+      <section className="relative mx-auto max-w-[1380px] px-4 sm:px-6 pt-10 pb-14 lg:pt-14 lg:pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* Left Hero Copy + Quick Upload */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="lg:col-span-7 space-y-6"
+            transition={{ duration: 0.35 }}
+            className="lg:col-span-7 space-y-5"
           >
-            <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 px-3.5 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-300">
-              <Sparkles className="w-3.5 h-3.5" />
-              Same-to-Same Font, Size, Color &amp; Layout Preservation
+            <div className="inline-flex items-center gap-2 rounded-md bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-2xs">
+              <Layers className="w-3.5 h-3.5 text-[#e5322d]" />
+              Exact-Layout PDF, OCR &amp; Office Editor
             </div>
 
-            <h1 className="text-4xl sm:text-5xl xl:text-6xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.08]">
-              Modify Any{" "}
-              <span className="bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 bg-clip-text text-transparent">
-                PDF, Word, Excel or Image
-              </span>{" "}
-              In Seconds.
+            <h1 className="text-4xl sm:text-5xl xl:text-[56px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.08]">
+              Modify Any PDF, Word, Excel or Image{" "}
+              <span className="text-[#e5322d]">In Seconds.</span>
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-              Click directly on text inside your document, run natural prompts, or apply batch rules
-              — with <strong>115+ built-in fonts</strong>, <strong>Undo/Redo</strong>,{" "}
+              Click directly on text inside your document, describe edits in plain English, or apply
+              batch rules — with <strong>115+ fonts</strong>, <strong>Undo/Redo</strong>,{" "}
               <strong>Digital Signatures</strong>, and <strong>Scanned Image OCR</strong>.
             </p>
 
@@ -198,10 +192,10 @@ export default function LandingHomePage() {
                 const f = e.dataTransfer.files?.[0];
                 if (f) handleFile(f);
               }}
-              className={`rounded-2xl border-2 border-dashed p-5 transition-all bg-white/95 dark:bg-[#14171c]/95 backdrop-blur-md shadow-xl ${
+              className={`rounded-2xl border bg-white dark:bg-[#14171c] p-5 transition-all shadow-sm ${
                 dragActive
-                  ? "border-emerald-500 scale-[1.01] bg-emerald-50/60"
-                  : "border-rose-300 dark:border-rose-500/40"
+                  ? "border-emerald-500 ring-2 ring-emerald-500/20"
+                  : "border-slate-200 dark:border-white/15"
               }`}
             >
               <input
@@ -215,18 +209,18 @@ export default function LandingHomePage() {
                   e.target.value = "";
                 }}
               />
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.02] p-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-rose-600 via-red-500 to-orange-500 text-white flex items-center justify-center shadow-md shrink-0">
+                  <div className="h-11 w-11 rounded-xl bg-red-50 dark:bg-red-500/15 text-[#e5322d] flex items-center justify-center shrink-0">
                     {busy ? (
-                      <Loader2 className="w-6 h-6 animate-spin" />
+                      <Loader2 className="w-5 h-5 animate-spin" />
                     ) : (
-                      <UploadCloud className="w-6 h-6" />
+                      <UploadCloud className="w-5 h-5" />
                     )}
                   </div>
                   <div>
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      Drop any file here to open straight in Studio
+                    <div className="text-sm font-bold text-slate-900 dark:text-white">
+                      Drop any file here to open in Studio
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
                       PDF, Image PDF, Word (.docx), Excel (.xlsx), PPTX, PNG/JPG
@@ -241,14 +235,14 @@ export default function LandingHomePage() {
                         type="button"
                         disabled={busy}
                         onClick={() => fileRef.current?.click()}
-                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs cursor-pointer disabled:opacity-50 transition"
                       >
                         Upload File
                         <ArrowRight className="w-4 h-4" />
                       </button>
                       <Link
                         href="/studio"
-                        className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/10 hover:bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-white transition"
+                        className="rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-white transition"
                       >
                         Open Studio
                       </Link>
@@ -257,14 +251,14 @@ export default function LandingHomePage() {
                     <>
                       <Link
                         href="/login?next=/studio"
-                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition"
                       >
-                        <Lock className="w-4 h-4" />
-                        Sign In to Upload &amp; Edit
+                        <UploadCloud className="w-4 h-4" />
+                        Select File to Edit
                       </Link>
                       <Link
                         href="/register?next=/studio"
-                        className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/10 hover:bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-white transition"
+                        className="rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-100 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-white transition"
                       >
                         Create Account
                       </Link>
@@ -274,49 +268,48 @@ export default function LandingHomePage() {
               </div>
 
               {err && (
-                <div className="mt-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
+                <div className="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">
                   {err}
                 </div>
               )}
 
-              <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-white/10 flex flex-wrap items-center gap-2 text-xs">
+              <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-white/10 flex flex-wrap items-center gap-2 text-xs">
                 {user ? (
                   <>
                     <span className="font-semibold text-slate-500 dark:text-slate-400">
-                      Quick test:
+                      Try a sample:
                     </span>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleSample("project-pdf")}
-                      className="rounded-lg bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 px-3 py-1 font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
+                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-slate-200 px-2.5 py-1 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
                     >
-                      Sample Project PDF
+                      Project Report PDF
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleSample("assignment-docx")}
-                      className="rounded-lg bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 px-3 py-1 font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-slate-200 px-2.5 py-1 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
                     >
-                      Sample Lab Report
+                      Lab Report Word
                     </button>
                     <Link
                       href="/tools"
-                      className="ml-auto font-bold text-teal-600 dark:text-teal-300 hover:underline"
+                      className="ml-auto font-semibold text-[#e5322d] hover:underline"
                     >
                       Merge / Split / Compress PDF →
                     </Link>
                   </>
                 ) : (
                   <div className="w-full flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Lock className="w-3.5 h-3.5 text-rose-500" />
-                      Studio, Vault, PDF Tools &amp; 115+ Font Library unlock after sign-in.
+                    <span>
+                      Free workspace with PDF, OCR, Office editing, 115+ fonts &amp; private Vault.
                     </span>
                     <Link
                       href="/login"
-                      className="font-bold text-rose-600 dark:text-rose-400 hover:underline shrink-0"
+                      className="font-semibold text-slate-900 dark:text-white hover:text-[#e5322d] shrink-0"
                     >
                       Sign In →
                     </Link>
@@ -326,71 +319,70 @@ export default function LandingHomePage() {
             </div>
           </motion.div>
 
-          {/* Right Interactive Before / After Comparison Graphic */}
+          {/* Right Interactive Before / After Comparison Card */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.08 }}
             className="lg:col-span-5"
           >
-            <div className="rounded-3xl border border-rose-200/80 dark:border-white/15 bg-white dark:bg-[#14171c] p-5 shadow-2xl">
+            <div className="rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#14171c] p-5 shadow-sm">
               <div className="flex items-center justify-between mb-3">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                  <Palette className="w-3.5 h-3.5" />
-                  Interactive Before / After Preview
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Before / After Comparison
                 </span>
-                <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  Exact 24.0pt • #0F172A
+                <span className="rounded-md bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  100% Style Locked
                 </span>
               </div>
 
-              {/* Draggable Comparison Mockup */}
-              <div className="relative h-72 rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden select-none bg-slate-50">
-                {/* AFTER Layer (Full width underneath) */}
+              {/* Draggable Comparison Sheet */}
+              <div className="relative h-72 rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden select-none bg-slate-50">
+                {/* AFTER Layer */}
                 <div className="absolute inset-0 bg-white p-6 flex flex-col justify-between text-slate-900">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <span className="text-base sm:text-lg font-black tracking-tight">CS-402 CAPSTONE REPORT</span>
-                    <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
+                    <span className="text-base sm:text-lg font-extrabold tracking-tight">CS-402 CAPSTONE REPORT</span>
+                    <span className="rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 text-[11px] font-semibold">
                       Modified (v1)
                     </span>
                   </div>
                   <div>
                     <div className="text-xs text-slate-400">Student Author</div>
-                    <div className="text-2xl font-extrabold text-slate-900">Bob Miller</div>
+                    <div className="text-2xl font-bold text-slate-900">Bob Miller</div>
                   </div>
                   <div className="flex items-baseline justify-between border-t border-slate-200 pt-3">
-                    <span className="text-sm font-bold text-slate-600">Submission Track</span>
-                    <span className="text-xl sm:text-2xl font-black text-teal-600">Final Ready (v2)</span>
+                    <span className="text-sm font-semibold text-slate-600">Submission Track</span>
+                    <span className="text-xl sm:text-2xl font-extrabold text-emerald-700">Final Ready (v2)</span>
                   </div>
                 </div>
 
-                {/* BEFORE Layer (Clipped by sliderPos) */}
+                {/* BEFORE Layer */}
                 <div
                   className="absolute inset-0 bg-[#f8fafc] p-6 flex flex-col justify-between text-slate-900"
                   style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
                 >
                   <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                    <span className="text-base sm:text-lg font-black tracking-tight">CS-402 CAPSTONE REPORT</span>
-                    <span className="rounded-full bg-slate-200 text-slate-700 px-2.5 py-0.5 text-[11px] font-bold">
+                    <span className="text-base sm:text-lg font-extrabold tracking-tight">CS-402 CAPSTONE REPORT</span>
+                    <span className="rounded-md bg-slate-200 text-slate-700 px-2 py-0.5 text-[11px] font-semibold">
                       Original (v0)
                     </span>
                   </div>
                   <div>
                     <div className="text-xs text-slate-400">Student Author</div>
-                    <div className="text-2xl font-extrabold text-slate-900">John Doe</div>
+                    <div className="text-2xl font-bold text-slate-900">John Doe</div>
                   </div>
                   <div className="flex items-baseline justify-between border-t border-slate-200 pt-3">
-                    <span className="text-sm font-bold text-slate-600">Submission Track</span>
-                    <span className="text-xl sm:text-2xl font-black text-rose-600">Draft Review (v1)</span>
+                    <span className="text-sm font-semibold text-slate-600">Submission Track</span>
+                    <span className="text-xl sm:text-2xl font-extrabold text-[#e5322d]">Draft Review (v1)</span>
                   </div>
                 </div>
 
-                {/* Divider Line */}
+                {/* Clean Divider Handle */}
                 <div
-                  className="absolute top-0 bottom-0 w-0.5 bg-gradient-to-b from-rose-500 to-teal-500 shadow-[0_0_12px_rgba(244,63,94,0.65)] pointer-events-none"
+                  className="absolute top-0 bottom-0 w-0.5 bg-slate-800 pointer-events-none"
                   style={{ left: `${sliderPos}%` }}
                 >
-                  <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-8 w-8 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-lg flex items-center justify-center text-xs font-black">
+                  <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-8 w-8 rounded-full bg-white border-2 border-slate-800 text-slate-900 shadow-md flex items-center justify-center text-xs font-bold">
                     ↔
                   </div>
                 </div>
@@ -407,9 +399,9 @@ export default function LandingHomePage() {
               </div>
 
               <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                <span>Drag slider to compare Original vs Modified</span>
-                <span className="font-semibold text-teal-600 dark:text-teal-300">
-                  100% Font Size &amp; Color Locked
+                <span>Drag divider to compare Original vs Modified</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  Original layout intact
                 </span>
               </div>
             </div>
@@ -417,34 +409,31 @@ export default function LandingHomePage() {
         </div>
       </section>
 
-      {/* Visual Project Showcase & Real Engine Demo Section */}
+      {/* Live Output Comparison Section */}
       <section className="mx-auto max-w-[1380px] px-4 sm:px-6 pb-16 space-y-10">
-        {/* Interactive Real Engine Before/After Demo */}
-        <div className="rounded-3xl border border-zinc-200/90 dark:border-white/15 bg-white/95 dark:bg-[#14171c] p-6 sm:p-8 shadow-xl space-y-6">
+        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-6 sm:p-8 shadow-sm space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
-                <Sparkles className="w-3.5 h-3.5" />
-                Live Project Showcase — Real Engine Output
+              <div className="text-xs font-bold uppercase tracking-wider text-[#e5322d]">
+                Real Output Examples
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                See Every Document &amp; Image-PDF Capability in Action
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                See Every Document Capability in Action
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                Switch between demos below to inspect actual Before &amp; After renders produced by
-                DocModify Studio across vector PDFs, mixed vector+image PDFs, and embedded image
-                swaps.
+                Inspect actual Before &amp; After renders produced across vector PDFs, mixed
+                vector+image PDFs, and embedded image swaps.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 dark:bg-white/5 p-1 border border-slate-200 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowcaseTab("vector")}
-                className={`rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                   showcaseTab === "vector"
-                    ? "bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-md"
-                    : "bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-rose-50"
+                    ? "bg-white dark:bg-[#1e2229] text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 1. Exact-Font PDF
@@ -452,10 +441,10 @@ export default function LandingHomePage() {
               <button
                 type="button"
                 onClick={() => setShowcaseTab("mixed")}
-                className={`rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                   showcaseTab === "mixed"
-                    ? "bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 shadow-md"
-                    : "bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-emerald-50"
+                    ? "bg-white dark:bg-[#1e2229] text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 2. Mixed PDF + Image OCR
@@ -463,10 +452,10 @@ export default function LandingHomePage() {
               <button
                 type="button"
                 onClick={() => setShowcaseTab("replace")}
-                className={`rounded-xl px-4 py-2 text-xs font-extrabold transition cursor-pointer ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                   showcaseTab === "replace"
-                    ? "bg-gradient-to-r from-teal-600 to-emerald-500 text-white shadow-md"
-                    : "bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-teal-50"
+                    ? "bg-white dark:bg-[#1e2229] text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 3. Swap Image Inside PDF
@@ -474,17 +463,16 @@ export default function LandingHomePage() {
             </div>
           </div>
 
-          {/* Prompt & Details Bar */}
-          <div className="rounded-2xl bg-slate-50 dark:bg-[#0d1014] border border-slate-200 dark:border-white/10 p-4 space-y-2">
+          <div className="rounded-xl bg-slate-50 dark:bg-[#0d1014] border border-slate-200 dark:border-white/10 p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                 {activeDemo.badge} — {activeDemo.title}
               </span>
-              <span className="rounded-full bg-emerald-100 dark:bg-emerald-500/15 px-3 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <span className="rounded-md bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                 {activeDemo.telemetry}
               </span>
             </div>
-            <div className="rounded-xl bg-[#0a0a0c] text-emerald-300 px-3.5 py-2 text-xs font-mono">
+            <div className="rounded-lg bg-[#14161b] text-slate-100 px-3.5 py-2 text-xs font-mono">
               {activeDemo.prompt}
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -492,18 +480,17 @@ export default function LandingHomePage() {
             </p>
           </div>
 
-          {/* Real Side-by-Side Before & After Images */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="rounded-2xl border border-slate-200 dark:border-white/15 bg-slate-100/80 dark:bg-[#0d1014] p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="rounded-full bg-slate-200 dark:bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+                <span className="rounded-md bg-slate-200 dark:bg-white/15 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
                   BEFORE (Original v0)
                 </span>
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   {activeDemo.beforeCaption}
                 </span>
               </div>
-              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white shadow-sm">
+              <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 bg-white shadow-2xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={activeDemo.beforeImg}
@@ -513,16 +500,16 @@ export default function LandingHomePage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-emerald-400/70 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/15 p-4 space-y-3">
+            <div className="rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/30 dark:bg-emerald-950/15 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="rounded-full bg-emerald-500 text-slate-950 px-2.5 py-0.5 text-[11px] font-extrabold">
+                <span className="rounded-md bg-emerald-600 text-white px-2 py-0.5 text-[11px] font-bold">
                   AFTER (Modified v1)
                 </span>
-                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                   {activeDemo.afterCaption}
                 </span>
               </div>
-              <div className="rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-500/30 bg-white shadow-md">
+              <div className="rounded-lg overflow-hidden border border-emerald-200 dark:border-emerald-500/30 bg-white shadow-2xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={activeDemo.afterImg}
@@ -534,9 +521,9 @@ export default function LandingHomePage() {
           </div>
         </div>
 
-        {/* Studio Architecture & Multi-Format Showcase Card */}
-        <div className="rounded-3xl border border-zinc-200/70 dark:border-white/15 bg-gradient-to-br from-[#0a0a0c] via-[#13171b] to-[#0a1d1b] text-white p-6 sm:p-10 shadow-2xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-6 overflow-hidden rounded-2xl border border-white/15 shadow-2xl">
+        {/* Studio Architecture Showcase Card */}
+        <div className="rounded-2xl border border-slate-800 bg-[#14161b] text-white p-6 sm:p-10 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 overflow-hidden rounded-xl border border-white/10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/demos/studio-showcase.jpg"
@@ -546,46 +533,44 @@ export default function LandingHomePage() {
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1 text-xs font-bold text-emerald-300">
-              <Palette className="w-3.5 h-3.5 text-rose-400" />
-              Complete Document &amp; Image Architecture
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Multi-Format Architecture
             </div>
-            <h3 className="text-2xl sm:text-3xl font-black leading-tight">
-              One Studio for Vector PDFs, Scanned Image PDFs, Office Suites &amp; Font Packs
+            <h3 className="text-2xl sm:text-3xl font-extrabold leading-tight">
+              One Studio for Vector PDFs, Scanned Scans, Office Docs &amp; Custom Fonts
             </h3>
             <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-              Built for students, researchers, and high-precision document workflows: inspect every
-              font metric, click directly on rendered lines or embedded images, organize pages, apply
-              transparent signatures, and track every version in your private SQLite Vault.
+              Inspect every font metric, click directly on rendered text or embedded images, organize
+              pages, place transparent signatures, and keep full edit history in your private
+              account vault.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
-                <div className="font-extrabold text-emerald-300">Vector &amp; OCR Hybrid</div>
-                <p className="text-zinc-300">
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5 space-y-1">
+                <div className="font-bold text-white">Vector &amp; OCR Hybrid</div>
+                <p className="text-zinc-400">
                   Edits PDF spans in vector space and embedded screenshots via RapidOCR without
                   flattening pages.
                 </p>
               </div>
-              <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
-                <div className="font-extrabold text-rose-300">XML Run Preservation</div>
-                <p className="text-zinc-300">
-                  Updates Word, Excel &amp; PowerPoint runs at the XML level with cell styles &amp; table
-                  formats locked.
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5 space-y-1">
+                <div className="font-bold text-white">XML Run Preservation</div>
+                <p className="text-zinc-400">
+                  Updates Word, Excel &amp; PowerPoint runs cleanly while locking cell styles and
+                  table borders.
                 </p>
               </div>
-              <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
-                <div className="font-extrabold text-cyan-300">115+ Fonts + Custom TTF</div>
-                <p className="text-zinc-300">
-                  Ships with Noto Serif, Plus Jakarta Sans, Inter, and instant licensed .ttf/.otf font
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5 space-y-1">
+                <div className="font-bold text-white">115+ Fonts + Custom TTF</div>
+                <p className="text-zinc-400">
+                  Includes Noto Serif, DM Sans, Inter, Roboto, plus instant licensed .ttf/.otf font
                   upload.
                 </p>
               </div>
-              <div className="rounded-xl bg-white/10 border border-white/10 p-3 space-y-1">
-                <div className="font-extrabold text-amber-300">SQLite Auth &amp; Audit Log</div>
-                <p className="text-zinc-300">
-                  Protects user files, edit history, templates, and login records securely across
-                  sessions.
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3.5 space-y-1">
+                <div className="font-bold text-white">PostgreSQL Vault &amp; History</div>
+                <p className="text-zinc-400">
+                  Saves user files, edit versions, templates, and activity logs across every login.
                 </p>
               </div>
             </div>
@@ -596,12 +581,12 @@ export default function LandingHomePage() {
       {/* Feature Grid */}
       <section className="mx-auto max-w-[1380px] px-4 sm:px-6 pb-16">
         <div className="text-center max-w-2xl mx-auto mb-10">
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Built for Students, Researchers &amp; Teams
           </h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Everything you need across Project Reports, Academic PDFs, Office Docs, Fonts, Signatures &amp;
-            Bulk Templates.
+            Everything you need across Project Reports, Academic PDFs, Office Docs, Fonts,
+            Signatures &amp; Bulk Templates.
           </p>
         </div>
 
@@ -609,18 +594,16 @@ export default function LandingHomePage() {
           {features.map((f, idx) => (
             <motion.div
               key={f.title}
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ duration: 0.3, delay: idx * 0.05 }}
-              className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#14171c] p-6 shadow-sm hover:shadow-lg transition"
+              transition={{ duration: 0.25, delay: idx * 0.04 }}
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-6 shadow-2xs hover:shadow-md hover:border-slate-300 dark:hover:border-white/20 transition"
             >
-              <div
-                className={`h-11 w-11 rounded-xl bg-gradient-to-br ${f.color} text-white flex items-center justify-center shadow-md mb-4`}
-              >
+              <div className="h-10 w-10 rounded-lg bg-red-50 dark:bg-red-500/10 text-[#e5322d] flex items-center justify-center mb-4">
                 {f.icon}
               </div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 {f.title}
               </h3>
               <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -633,20 +616,20 @@ export default function LandingHomePage() {
 
       {/* Bottom CTA Banner */}
       <section className="mx-auto max-w-[1380px] px-4 sm:px-6 pb-16">
-        <div className="rounded-3xl bg-gradient-to-r from-rose-600 via-red-600 to-orange-500 p-8 sm:p-10 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="rounded-2xl border border-slate-800 bg-[#14161b] p-8 sm:p-10 text-white shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-100">
-              <ShieldCheck className="w-4 h-4" />
-              Ready for Projects &amp; Teams
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <ShieldCheck className="w-4 h-4 text-[#e5322d]" />
+              Ready for Everyday Workflows
             </div>
-            <h3 className="text-2xl sm:text-3xl font-black">
+            <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               {user
-                ? "Your Studio & SQL Vault are unlocked"
-                : "Sign in or create an account to start editing"}
+                ? "Your Studio & Document Vault are ready"
+                : "Sign in or create a free account to start editing"}
             </h3>
-            <p className="text-sm text-rose-50">
-              Save your modified files, edit history, and custom `.ttf` fonts securely in your
-              private SQL Document Vault.
+            <p className="text-sm text-zinc-400">
+              Save your modified files, edit versions, and custom `.ttf` fonts securely in your
+              private Document Vault.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -654,13 +637,13 @@ export default function LandingHomePage() {
               <>
                 <Link
                   href="/dashboard"
-                  className="rounded-xl bg-white text-rose-700 hover:bg-rose-50 px-5 py-3 text-sm font-extrabold shadow-md transition"
+                  className="rounded-lg bg-white text-slate-900 hover:bg-slate-100 px-5 py-2.5 text-sm font-bold transition"
                 >
                   Open Vault
                 </Link>
                 <Link
                   href="/studio"
-                  className="inline-flex items-center gap-2 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 px-5 py-3 text-sm font-extrabold text-white transition"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-5 py-2.5 text-sm font-bold text-white transition"
                 >
                   <Wand2 className="w-4 h-4" />
                   Open Studio
@@ -670,13 +653,13 @@ export default function LandingHomePage() {
               <>
                 <Link
                   href="/login?next=/studio"
-                  className="rounded-xl bg-white text-rose-700 hover:bg-rose-50 px-5 py-3 text-sm font-extrabold shadow-md transition"
+                  className="rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-5 py-2.5 text-sm font-bold text-white transition"
                 >
-                  Login / Google Sign-In
+                  Sign In / Google
                 </Link>
                 <Link
                   href="/register?next=/studio"
-                  className="inline-flex items-center gap-2 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 px-5 py-3 text-sm font-extrabold text-white transition"
+                  className="inline-flex items-center gap-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 px-5 py-2.5 text-sm font-bold text-white transition"
                 >
                   Create Free Account
                 </Link>

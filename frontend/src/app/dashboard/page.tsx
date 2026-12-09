@@ -114,17 +114,17 @@ function DashboardVaultContent() {
     <div className="mx-auto max-w-[1380px] w-full px-4 sm:px-6 py-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            <FolderKanban className="w-4 h-4" />
-            Private SQL Document Vault
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <FolderKanban className="w-4 h-4 text-[#e5322d]" />
+            Document Vault
           </div>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {user ? `${user.name}'s Workspace` : "Workspace Documents"}
           </h1>
           {user && (
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Signed in as <strong>{user.email}</strong> • All documents, edit versions &amp; audit
-              logs are persisted in SQLite for future logins.
+              Signed in as <strong>{user.email}</strong> • Documents, edit versions &amp; audit
+              history are saved to your account.
             </p>
           )}
         </div>
@@ -141,7 +141,7 @@ function DashboardVaultContent() {
           )}
           <Link
             href="/studio"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 hover:from-rose-500 hover:to-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition"
           >
             <Plus className="w-4 h-4" />
             New Document in Studio

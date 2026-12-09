@@ -20,6 +20,7 @@ from docx import Document
 from docx.shared import Pt, RGBColor
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from app.models import (
@@ -50,6 +51,7 @@ from app.services.auth_service import (
     admin_get_user_detail,
     admin_list_users_overview,
     admin_set_user_role,
+    check_db_ready,
     decode_token,
     delete_document_record,
     get_template_record,
@@ -175,6 +177,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 @app.middleware("http")
@@ -407,10 +410,12 @@ def _register_document(
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    db_ok = check_db_ready()
     return {
-        "status": "ok",
+        "status": "ok" if db_ok else "degraded",
         "service": "DocModify Studio",
         "database": "postgresql" if USE_POSTGRES else "sqlite_wal",
+        "db_connected": db_ok,
         "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
     }
 
@@ -497,7 +502,10 @@ def get_preview_asset(
     target = _doc_dir(doc_id) / f"preview_v{version}" / safe_name
     if not target.exists():
         raise HTTPException(status_code=404, detail="Preview image not found.")
-    return FileResponse(path=str(target))
+    return FileResponse(
+        path=str(target),
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 @app.post("/api/upload")

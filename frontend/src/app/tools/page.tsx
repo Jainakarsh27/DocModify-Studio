@@ -68,11 +68,11 @@ function ToolsHubContent() {
   return (
     <div className="mx-auto max-w-[1300px] w-full px-4 sm:px-6 py-10 space-y-8">
       <div className="text-center max-w-2xl mx-auto">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 dark:bg-indigo-500/15 px-3 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-          <Wrench className="w-3.5 h-3.5" />
-          PDF Utilities Hub
+        <div className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          <Wrench className="w-3.5 h-3.5 text-[#e5322d]" />
+          PDF Utilities
         </div>
-        <h1 className="mt-3 text-3xl font-black text-slate-900 dark:text-white">
+        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           Merge, Split, Compress &amp; Convert PDFs
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
@@ -87,14 +87,12 @@ function ToolsHubContent() {
             key={t.id}
             type="button"
             onClick={() => setSelectedTool(t.id)}
-            className="text-left rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161822] p-6 shadow-sm hover:shadow-xl hover:border-indigo-300 transition cursor-pointer group"
+            className="text-left rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-6 shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-white/20 transition cursor-pointer group"
           >
-            <div
-              className={`h-12 w-12 rounded-xl bg-gradient-to-br ${t.accent} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition`}
-            >
+            <div className="h-11 w-11 rounded-lg bg-red-50 dark:bg-red-500/10 text-[#e5322d] flex items-center justify-center transition group-hover:bg-[#e5322d] group-hover:text-white">
               {t.icon}
             </div>
-            <h3 className="mt-4 text-lg font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+            <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
               {t.title}
             </h3>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">

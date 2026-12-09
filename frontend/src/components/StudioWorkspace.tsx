@@ -977,11 +977,11 @@ export default function StudioWorkspace() {
           if (f) handleUploadFile(f);
         }}
         tabIndex={0}
-        className={`rounded-2xl border-2 border-dashed transition-all shadow-sm outline-none ${
+        className={`rounded-xl border transition-all shadow-2xs outline-none ${
           dragActive
-            ? "border-emerald-500 bg-rose-100/90 dark:bg-zinc-950/60"
-            : "border-rose-300 dark:border-rose-500/40 bg-white/90 dark:bg-[#14171c]/90"
-        } ${session ? "p-3.5" : "p-7"}`}
+            ? "border-[#e5322d] bg-red-50/40 dark:bg-zinc-950/60"
+            : "border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c]"
+        } ${session ? "p-3.5" : "p-6"}`}
       >
         <input
           ref={fileInputRef}
@@ -997,11 +997,11 @@ export default function StudioWorkspace() {
 
         <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-rose-600 to-emerald-600 text-white flex items-center justify-center shadow-md shrink-0">
-              {busy ? <Loader2 className="w-6 h-6 animate-spin" /> : <UploadCloud className="w-6 h-6" />}
+            <div className="h-11 w-11 rounded-xl bg-red-50 dark:bg-red-500/15 text-[#e5322d] flex items-center justify-center shrink-0">
+              {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <UploadCloud className="w-5 h-5" />}
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                 {session
                   ? `Active Document: ${session.file_name}`
                   : "Upload, Drag & Drop, or Paste (Ctrl+V) any PDF, Office Doc, or Image"}
@@ -1017,7 +1017,7 @@ export default function StudioWorkspace() {
               type="button"
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-500 px-4 py-2 text-xs font-bold text-white shadow-sm cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-4 py-2 text-xs font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50 transition"
             >
               <UploadCloud className="w-3.5 h-3.5" />
               {session ? "Change File" : "Choose File"}
@@ -1025,7 +1025,7 @@ export default function StudioWorkspace() {
             <button
               type="button"
               onClick={() => setShowPasteBox((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               <ClipboardPaste className="w-3.5 h-3.5" />
               Paste Text
@@ -1036,7 +1036,7 @@ export default function StudioWorkspace() {
                   type="button"
                   disabled={busy}
                   onClick={() => handleSample("project-pdf")}
-                  className="rounded-xl bg-teal-50 dark:bg-orange-500/15 hover:bg-teal-100 px-3 py-2 text-xs font-bold text-teal-700 dark:text-teal-300 cursor-pointer"
+                  className="rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
                 >
                   Sample Project PDF
                 </button>
@@ -1044,7 +1044,7 @@ export default function StudioWorkspace() {
                   type="button"
                   disabled={busy}
                   onClick={() => handleSample("assignment-docx")}
-                  className="rounded-xl bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                  className="rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
                 >
                   Sample Lab Report
                 </button>
@@ -1279,35 +1279,35 @@ export default function StudioWorkspace() {
           /* LEFT/CENTER: Inline Bar + Interactive Document Canvas (7 cols) */
           <div className="lg:col-span-7 xl:col-span-7 space-y-4">
               {/* Quick Inline Modifier + Format Helpers */}
-              <div className="rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-white dark:bg-[#14171c] p-4 shadow-sm space-y-2.5">
+              <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-4 shadow-2xs space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                    <Wand2 className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <Wand2 className="w-3.5 h-3.5 text-[#e5322d]" />
                     Quick Inline Modifier
                   </span>
                   <div className="flex items-center gap-1.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() => formatHelperAppend("rupee")}
-                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-rose-100 px-2 py-0.5 font-bold cursor-pointer"
+                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-slate-200 px-2 py-0.5 font-semibold cursor-pointer"
                     >
                       ₹ Format
                     </button>
                     <button
                       type="button"
                       onClick={() => formatHelperAppend("usd")}
-                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-rose-100 px-2 py-0.5 font-bold cursor-pointer"
+                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-slate-200 px-2 py-0.5 font-semibold cursor-pointer"
                     >
                       $ Format
                     </button>
                     <button
                       type="button"
                       onClick={() => formatHelperAppend("date")}
-                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-rose-100 px-2 py-0.5 font-bold cursor-pointer"
+                      className="rounded-md bg-slate-100 dark:bg-white/10 hover:bg-slate-200 px-2 py-0.5 font-semibold cursor-pointer"
                     >
                       Today&apos;s Date
                     </button>
-                    <span className="rounded-full bg-rose-50 dark:bg-rose-500/15 px-2.5 py-0.5 font-bold text-rose-700 dark:text-rose-300">
+                    <span className="rounded-md bg-slate-100 dark:bg-white/10 px-2 py-0.5 font-semibold text-slate-700 dark:text-slate-300">
                       {session.version === 0 ? "Original" : `v${session.version}`}
                     </span>
                   </div>
@@ -1319,14 +1319,14 @@ export default function StudioWorkspace() {
                     value={inlineTarget}
                     onChange={(e) => setInlineTarget(e.target.value)}
                     placeholder="Click any text on page or type target..."
-                    className="sm:col-span-5 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+                    className="sm:col-span-5 rounded-lg border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-slate-500"
                   />
                   <input
                     type="text"
                     value={inlineReplacement}
                     onChange={(e) => setInlineReplacement(e.target.value)}
                     placeholder="New replacement value..."
-                    className="sm:col-span-4 rounded-xl border border-rose-300 dark:border-rose-500/40 bg-white dark:bg-[#0d1014] px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-rose-600"
+                    className="sm:col-span-4 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#0d1014] px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-[#e5322d]"
                   />
                   <button
                     type="button"
@@ -1334,7 +1334,7 @@ export default function StudioWorkspace() {
                     onClick={() =>
                       applySingleReplacement(inlineTarget, inlineReplacement, "Quick Inline Editor")
                     }
-                    className="sm:col-span-2 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-500 px-3 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-45 cursor-pointer"
+                    className="sm:col-span-2 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-3 py-2 text-xs font-bold text-white shadow-2xs disabled:opacity-45 cursor-pointer transition"
                   >
                     {busy ? "..." : "Apply"}
                   </button>
@@ -1706,19 +1706,19 @@ export default function StudioWorkspace() {
               </div>
             </div>
         ) : (
-          <div className="lg:col-span-7 xl:col-span-7 rounded-2xl border border-rose-200/70 dark:border-white/10 bg-white/90 dark:bg-[#14171c] p-8 sm:p-10 shadow-sm space-y-6">
+          <div className="lg:col-span-7 xl:col-span-7 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#14171c] p-8 sm:p-10 shadow-2xs space-y-6">
             <div className="space-y-2 max-w-xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">
-                <Wand2 className="w-3.5 h-3.5" />
-                Live Exact-Format Canvas
+              <div className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-white/5 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <Wand2 className="w-3.5 h-3.5 text-[#e5322d]" />
+                Exact-Format Document Canvas
               </div>
-              <h2 className="text-2xl font-black text-slate-900 dark:text-white">
-                Upload a File or Use the AI Box on the Right →
+              <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                Upload a File or Use the Assistant Panel on the Right
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                 Drop a PDF, Scanned Image PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), or
-                PNG/JPG into the top zone or attach files &amp; images directly inside the{" "}
-                <strong>Antigravity AI Box</strong> on the right to modify everything cleanly.
+                PNG/JPG above, or attach files &amp; images directly inside the{" "}
+                <strong>AI Composer</strong> on the right.
               </p>
             </div>
 
@@ -1727,12 +1727,12 @@ export default function StudioWorkspace() {
                 type="button"
                 disabled={busy}
                 onClick={() => handleSample("project-pdf")}
-                className="text-left rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 hover:bg-rose-100 p-4 transition cursor-pointer"
+                className="text-left rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 p-4 transition cursor-pointer"
               >
-                <div className="font-extrabold text-rose-800 dark:text-rose-300">
+                <div className="font-bold text-slate-900 dark:text-white">
                   Open Sample Project Report PDF →
                 </div>
-                <div className="mt-1 text-slate-600 dark:text-slate-400">
+                <div className="mt-1 text-slate-500 dark:text-slate-400">
                   Test click-on-text editing, report dates, signatures &amp; font inspection
                 </div>
               </button>
@@ -1740,12 +1740,12 @@ export default function StudioWorkspace() {
                 type="button"
                 disabled={busy}
                 onClick={() => handleSample("assignment-docx")}
-                className="text-left rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-100 p-4 transition cursor-pointer"
+                className="text-left rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 p-4 transition cursor-pointer"
               >
-                <div className="font-extrabold text-emerald-800 dark:text-emerald-300">
+                <div className="font-bold text-slate-900 dark:text-white">
                   Open Sample Lab Report Word →
                 </div>
-                <div className="mt-1 text-slate-600 dark:text-slate-400">
+                <div className="mt-1 text-slate-500 dark:text-slate-400">
                   Test XML run-level Word editing &amp; exact font/color retention
                 </div>
               </button>

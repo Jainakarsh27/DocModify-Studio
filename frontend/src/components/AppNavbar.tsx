@@ -4,18 +4,16 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  FileEdit,
   FolderKanban,
   Home,
-  Lock,
   LogIn,
   LogOut,
   Moon,
   ShieldCheck,
-  Sparkles,
   Sun,
   Type,
   UserPlus,
-  Wand2,
   Wrench,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -24,32 +22,30 @@ export default function AppNavbar() {
   const pathname = usePathname();
   const { user, logout, theme, toggleTheme, backendOnline } = useApp();
 
-  const navItems = user
-    ? [
-        { href: "/", label: "Home", icon: <Home className="w-3.5 h-3.5" /> },
-        { href: "/studio", label: "Studio", icon: <Sparkles className="w-3.5 h-3.5" /> },
-        { href: "/dashboard", label: "Vault", icon: <FolderKanban className="w-3.5 h-3.5" /> },
-        { href: "/tools", label: "PDF Tools", icon: <Wrench className="w-3.5 h-3.5" /> },
-        { href: "/fonts", label: "Fonts (115+)", icon: <Type className="w-3.5 h-3.5" /> },
-        ...(user.is_admin
-          ? [{ href: "/admin", label: "Owner Console", icon: <ShieldCheck className="w-3.5 h-3.5 text-amber-300" /> }]
-          : []),
-      ]
-    : [{ href: "/", label: "Home", icon: <Home className="w-3.5 h-3.5" /> }];
+  const navItems = [
+    { href: "/", label: "Home", icon: <Home className="w-3.5 h-3.5" /> },
+    { href: user ? "/studio" : "/login?next=/studio", label: "Studio", icon: <FileEdit className="w-3.5 h-3.5" /> },
+    { href: user ? "/dashboard" : "/login?next=/dashboard", label: "Vault", icon: <FolderKanban className="w-3.5 h-3.5" /> },
+    { href: user ? "/tools" : "/login?next=/tools", label: "PDF Tools", icon: <Wrench className="w-3.5 h-3.5" /> },
+    { href: user ? "/fonts" : "/login?next=/fonts", label: "Fonts", icon: <Type className="w-3.5 h-3.5" /> },
+    ...(user?.is_admin
+      ? [{ href: "/admin", label: "Admin", icon: <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> }]
+      : []),
+  ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-black/15 dark:border-white/10 bg-[#0a0a0c]/95 text-white shadow-lg backdrop-blur-md">
-      <div className="mx-auto max-w-[1480px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6 min-w-0">
+    <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#111318]/95 text-slate-900 dark:text-white backdrop-blur-md">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-7 min-w-0">
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-rose-500 via-red-500 to-orange-500 flex items-center justify-center shadow-md group-hover:scale-105 transition">
-              <Wand2 className="w-5 h-5 text-white" />
+            <div className="h-8 w-8 rounded-lg bg-[#e5322d] flex items-center justify-center shadow-xs group-hover:bg-[#cf2520] transition">
+              <FileEdit className="w-4 h-4 text-white" />
             </div>
-            <div>
-              <span className="text-base font-extrabold tracking-tight text-white">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white">
                 DocModify
               </span>
-              <span className="ml-1.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Studio
               </span>
             </div>
@@ -57,16 +53,21 @@ export default function AppNavbar() {
 
           <nav className="hidden md:flex items-center gap-1">
             {navItems.map((item) => {
+              const targetPath = item.href.split("?")[0];
               const active =
-                item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
+                item.label !== "Admin" && targetPath !== "/login"
+                  ? targetPath === "/"
+                    ? pathname === "/"
+                    : pathname?.startsWith(targetPath)
+                  : pathname === "/admin";
               return (
                 <Link
-                  key={item.href}
+                  key={item.label}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? "bg-white/15 text-white border border-white/20 shadow-sm"
-                      : "text-zinc-300 hover:text-white hover:bg-white/10"
+                      ? "bg-slate-100 dark:bg-white/10 text-slate-950 dark:text-white"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"
                   }`}
                 >
                   {item.icon}
@@ -74,42 +75,35 @@ export default function AppNavbar() {
                 </Link>
               );
             })}
-            {!user && (
-              <Link
-                href="/login?next=/studio"
-                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white hover:bg-white/10 transition"
-                title="Sign in to unlock Studio, Vault, PDF Tools, and 115+ Fonts"
-              >
-                <Lock className="w-3 h-3" />
-                Studio • Vault • Tools (Locked)
-              </Link>
-            )}
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-semibold text-zinc-100">
+        <div className="flex items-center gap-2 shrink-0">
+          <span
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300"
+            title="Document processing engine status"
+          >
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full ${
                 backendOnline === true
-                  ? "bg-emerald-400"
+                  ? "bg-emerald-500"
                   : backendOnline === false
-                  ? "bg-rose-400"
-                  : "bg-amber-300 animate-pulse"
+                  ? "bg-rose-500"
+                  : "bg-amber-400 animate-pulse"
               }`}
             />
             {backendOnline === true
-              ? "Engine Ready"
+              ? "Online"
               : backendOnline === false
-              ? "Engine Offline"
-              : "Waking Engine..."}
+              ? "Offline"
+              : "Connecting"}
           </span>
 
           <button
             type="button"
             onClick={toggleTheme}
             title={`Switch to ${theme === "light" ? "Dark" : "Light"} mode`}
-            className="h-9 w-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-zinc-100 transition cursor-pointer"
+            className="h-8 w-8 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-zinc-200 transition cursor-pointer"
           >
             {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
           </button>
@@ -118,9 +112,9 @@ export default function AppNavbar() {
             <div className="flex items-center gap-2">
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 text-xs font-bold text-white transition"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-white transition"
               >
-                <span className="h-5 w-5 rounded-full bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-black text-[10px] flex items-center justify-center uppercase">
+                <span className="h-5 w-5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[10px] flex items-center justify-center uppercase">
                   {user.name.slice(0, 1)}
                 </span>
                 <span className="hidden sm:inline max-w-[110px] truncate">{user.name}</span>
@@ -129,7 +123,7 @@ export default function AppNavbar() {
                 type="button"
                 onClick={logout}
                 title="Log out"
-                className="h-9 w-9 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 flex items-center justify-center text-zinc-100 hover:text-white transition cursor-pointer"
+                className="h-8 w-8 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-red-50 dark:hover:bg-red-500/20 hover:text-[#e5322d] flex items-center justify-center text-slate-500 dark:text-zinc-300 transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -138,14 +132,14 @@ export default function AppNavbar() {
             <div className="flex items-center gap-2">
               <Link
                 href="/register"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-xs font-bold text-white transition"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-white transition"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 Sign Up
               </Link>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 px-3.5 py-2 text-xs font-bold text-white shadow-md transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Sign In
@@ -156,16 +150,19 @@ export default function AppNavbar() {
       </div>
 
       {/* Mobile Nav Strip */}
-      <div className="flex md:hidden items-center gap-1 px-3 pb-2.5 overflow-x-auto">
+      <div className="flex md:hidden items-center gap-1 px-3 pb-2 overflow-x-auto border-t border-slate-100 dark:border-white/5 pt-1.5">
         {navItems.map((item) => {
+          const targetPath = item.href.split("?")[0];
           const active =
-            item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
+            targetPath === "/" ? pathname === "/" : pathname?.startsWith(targetPath);
           return (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold shrink-0 ${
-                active ? "bg-white/20 text-white" : "text-zinc-300"
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold shrink-0 ${
+                active
+                  ? "bg-slate-100 dark:bg-white/15 text-slate-900 dark:text-white"
+                  : "text-slate-600 dark:text-zinc-400"
               }`}
             >
               {item.icon}

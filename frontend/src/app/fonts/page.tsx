@@ -74,7 +74,7 @@ function FontsVaultContent() {
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 hover:from-rose-500 hover:to-emerald-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#e5322d] hover:bg-[#cf2520] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs cursor-pointer transition"
           >
             <UploadCloud className="w-4 h-4" />
             Upload Custom Font (.ttf / .otf)
