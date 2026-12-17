@@ -109,6 +109,17 @@ const TOOL_CARDS: ToolCard[] = [
     icon: <FileUp className="w-6 h-6" />,
   },
   {
+    id: "compare-pdf",
+    title: "Compare PDF",
+    description:
+      "Upload two PDFs to inspect line-by-line changes, similarity percentage, and structural integrity.",
+    category: ["Optimize PDF"],
+    badge: "Similarity + Diff",
+    iconBg: "bg-violet-100",
+    iconColor: "text-violet-600",
+    icon: <FileText className="w-6 h-6" />,
+  },
+  {
     id: "ai-edit-excel",
     title: "AI Edit Excel (.xlsx)",
     description:

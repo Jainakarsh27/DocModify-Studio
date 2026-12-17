@@ -185,3 +185,105 @@ def word_to_pdf(input_path: Path, output_path: Path) -> dict[str, int]:
     page_count = len(rendered)
     rendered.close()
     return {"pages": page_count}
+
+
+def audit_pdf_integrity(pdf_path: str | Path) -> dict[str, Any]:
+    """Run structural integrity signals: EOF markers, metadata dates, and font subset consistency."""
+    import re
+
+    p = Path(pdf_path)
+    raw_bytes = p.read_bytes()
+    eof_count = raw_bytes.count(b"%%EOF")
+
+    doc = fitz.open(str(p))
+    try:
+        meta = dict(doc.metadata or {})
+        fonts_seen: list[str] = []
+        subset_count = 0
+        non_subset_embedded_count = 0
+        for page in doc:
+            for finfo in page.get_fonts(full=True):
+                fname = finfo[3] or ""
+                ftype = finfo[2] or ""
+                if fname and fname not in fonts_seen:
+                    fonts_seen.append(fname)
+                    if re.match(r"^[A-Z]{6}\+", fname):
+                        subset_count += 1
+                    elif ftype != "Type1":
+                        non_subset_embedded_count += 1
+    finally:
+        doc.close()
+
+    cdate = (meta.get("creationDate") or "").strip()
+    mdate = (meta.get("modDate") or "").strip()
+    date_mismatch = bool(cdate and mdate and cdate != mdate)
+    mixed_subsets = subset_count > 0 and non_subset_embedded_count > 0
+
+    flags: list[str] = []
+    if eof_count > 1:
+        flags.append(f"Multiple EOF markers detected ({eof_count}), indicating incremental saves.")
+    if mixed_subsets:
+        flags.append("Subset and non-subset embedded fonts are mixed in the document.")
+    if date_mismatch:
+        flags.append("Modification date differs from creation date.")
+
+    return {
+        "status": "Suspicious" if flags else "No signs of editing found",
+        "eof_count": eof_count,
+        "date_mismatch": date_mismatch,
+        "mixed_subsets": mixed_subsets,
+        "fonts": fonts_seen,
+        "producer": meta.get("producer") or "",
+        "creator": meta.get("creator") or "",
+        "flags": flags,
+    }
+
+
+def compare_pdfs(pdf_a_path: str | Path, pdf_b_path: str | Path) -> dict[str, Any]:
+    """Compare two PDFs, returning similarity percentage and line-level differences."""
+    import difflib
+
+    doc_a = fitz.open(str(pdf_a_path))
+    doc_b = fitz.open(str(pdf_b_path))
+    try:
+        pages_a = [p.get_text("text") for p in doc_a]
+        pages_b = [p.get_text("text") for p in doc_b]
+    finally:
+        doc_a.close()
+        doc_b.close()
+
+    text_a = "\n".join(pages_a)
+    text_b = "\n".join(pages_b)
+
+    matcher = difflib.SequenceMatcher(None, text_a, text_b)
+    similarity_percent = round(matcher.ratio() * 100.0, 2)
+
+    lines_a = [ln.strip() for ln in text_a.splitlines() if ln.strip()]
+    lines_b = [ln.strip() for ln in text_b.splitlines() if ln.strip()]
+
+    diff_lines: list[dict[str, str]] = []
+    added_count = 0
+    removed_count = 0
+    for tag in difflib.ndiff(lines_a, lines_b):
+        if tag.startswith("+ "):
+            added_count += 1
+            diff_lines.append({"type": "added", "text": tag[2:]})
+        elif tag.startswith("- "):
+            removed_count += 1
+            diff_lines.append({"type": "removed", "text": tag[2:]})
+
+    return {
+        "page_count_a": len(pages_a),
+        "page_count_b": len(pages_b),
+        "similarity_percent": similarity_percent,
+        "added_count": added_count,
+        "removed_count": removed_count,
+        "diff_lines": diff_lines[:200],
+        "audit_a": audit_pdf_integrity(pdf_a_path),
+        "audit_b": audit_pdf_integrity(pdf_b_path),
+        "summary": (
+            f"Similarity: {similarity_percent}% | "
+            f"{added_count} added line(s), {removed_count} removed line(s) "
+            f"across {len(pages_a)} vs {len(pages_b)} page(s)."
+        ),
+    }

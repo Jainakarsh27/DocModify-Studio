@@ -76,7 +76,7 @@ from app.services.pdf_editor import (
     render_embedded_image_thumbnails,
     render_pdf_previews,
 )
-from app.services.pdf_tools import compress_pdf, merge_pdfs, pdf_to_word, split_pdf, word_to_pdf
+from app.services.pdf_tools import compare_pdfs, compress_pdf, merge_pdfs, pdf_to_word, split_pdf, word_to_pdf
 from app.services.pptx_editor import apply_pptx_operations, extract_pptx_structure
 from app.services.xlsx_editor import apply_xlsx_operations, extract_xlsx_structure
 
@@ -1135,6 +1135,30 @@ def download_tool_artifact(
     if not target.exists():
         raise HTTPException(status_code=404, detail="Generated file not found.")
     return FileResponse(path=str(target), filename=safe_file)
+
+
+@app.post("/api/tools/compare")
+def tool_compare_pdfs(
+    file_a: UploadFile = File(...),
+    file_b: UploadFile = File(...),
+    user: dict[str, Any] = Depends(require_current_user),
+) -> dict[str, Any]:
+    job_id = uuid.uuid4().hex[:12]
+    job_dir = STORAGE_DIR / f"tool_{job_id}"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    path_a = job_dir / "a.pdf"
+    path_b = job_dir / "b.pdf"
+    _save_upload_limited(file_a, path_a)
+    _save_upload_limited(file_b, path_b)
+    with _PDF_ENGINE_LOCK:
+        result = compare_pdfs(path_a, path_b)
+    record_activity(
+        user["id"],
+        "compare",
+        f"Compared {file_a.filename or 'A.pdf'} vs {file_b.filename or 'B.pdf'}",
+        file_name=file_a.filename or "compare.pdf",
+    )
+    return result
 
 
 @app.post("/api/tools/compress")

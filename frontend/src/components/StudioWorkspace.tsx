@@ -39,6 +39,7 @@ import {
   applyDirectOperations,
   createFromText,
   detectTemplatePlaceholders,
+  downloadViaBlob,
   generateBulkFromTemplate,
   getDocument,
   listFonts,
@@ -1208,14 +1209,22 @@ export default function StudioWorkspace() {
                 </button>
               )}
 
-              <a
-                href={resolveBackendUrl(session.download_url)}
-                download
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition"
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const stem = session.file_name.replace(/\.[^.]+$/, "");
+                    const ext = session.doc_type === "image" ? "png" : session.doc_type;
+                    await downloadViaBlob(session.download_url, `${stem}_edited.${ext}`);
+                  } catch (err) {
+                    setErrorMsg(err instanceof Error ? err.message : "Download failed");
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download {session.doc_type.toUpperCase()}
-              </a>
+              </button>
 
               {(session.doc_type === "pdf" || session.doc_type === "docx") && (
                 <button

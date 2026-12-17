@@ -152,6 +152,19 @@ def _find_value_near_label(doc_text: str, label: str) -> str | None:
             if m_greeting:
                 return m_greeting.group(1).strip()
 
+    if low in ("distance", "trip distance", "ride distance", "km", "total distance"):
+        m_dist = re.search(r"\b(\d+(?:\.\d+)?\s*(?:km|kms|kilometers?|mi|miles?))\b", doc_text, flags=re.I)
+        if m_dist:
+            return m_dist.group(1)
+
+    if low in ("time", "duration", "trip time", "ride time", "travel time", "total time"):
+        m_dur = re.search(r"\b(\d+(?:\.\d+)?\s*(?:mins?|minutes?|hrs?|hours?)(?:\s+\d+\s*(?:mins?|minutes?|sec|seconds?))?)\b", doc_text, flags=re.I)
+        if m_dur:
+            return m_dur.group(1)
+        m_clock = re.search(r"\b(\d{1,2}:\d{2}(?:\s*[AP]M)?)\b", doc_text, flags=re.I)
+        if m_clock:
+            return m_clock.group(1)
+
     return None
 
 
@@ -161,6 +174,75 @@ def _preserve_currency_prefix(target_val: str, replacement_val: str) -> str:
     if m_curr and replacement_val and replacement_val[0].isdigit():
         return m_curr.group(1) + replacement_val
     return replacement_val
+
+
+def _parse_number(val: str) -> float | None:
+    cleaned = re.sub(r"[^\d.]", "", val.replace(",", ""))
+    if not cleaned:
+        return None
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
+
+
+def _format_scaled_currency(original_str: str, ratio: float) -> str:
+    """Scale a currency/numeric string by ratio while preserving symbol, sign, and decimal places."""
+    num = _parse_number(original_str)
+    if num is None:
+        return original_str
+    scaled = num * ratio
+    has_decimals = "." in original_str
+    m_prefix = re.match(r"^([+\-−]?\s*[₹$€£]?\s*)", original_str)
+    prefix = m_prefix.group(1) if m_prefix else ""
+    if has_decimals:
+        dec_part = original_str.split(".")[-1]
+        dec_len = len(re.sub(r"\D", "", dec_part)) or 2
+        formatted = f"{scaled:,.{dec_len}f}" if "," in original_str else f"{scaled:.{dec_len}f}"
+    else:
+        formatted = f"{round(scaled):,}" if "," in original_str else f"{round(scaled)}"
+    return f"{prefix}{formatted}"
+
+
+def _build_proportional_price_ops(
+    doc_text: str, old_total_str: str, new_total_str: str
+) -> list[EditOperation]:
+    """Proportionally recalculate related fare, discount, GST/tax, and subtotal amounts."""
+    old_num = _parse_number(old_total_str)
+    new_num = _parse_number(new_total_str)
+    if not old_num or not new_num or old_num <= 0 or abs(old_num - new_num) < 1e-6:
+        return []
+
+    ratio = new_num / old_num
+    price_label_re = re.compile(
+        r"\b(?:fare|base\s*fare|ride\s*fare|distance\s*fare|time\s*fare|subtotal|sub\s*total|"
+        r"discount|coupon|promo|gst|cgst|sgst|igst|tax|vat|service\s*charge|"
+        r"convenience\s*fee|platform\s*fee|booking\s*fee|toll|surcharge|tip|waiting\s*charge)\b",
+        flags=re.I,
+    )
+    curr_re = re.compile(r"([+\-−]?\s*[₹$€£]\s*[\d,]+(?:\.\d+)?)")
+    ops: list[EditOperation] = []
+    seen_targets: set[str] = {old_total_str.strip()}
+
+    for line in doc_text.splitlines():
+        if not price_label_re.search(line):
+            continue
+        for m in curr_re.finditer(line):
+            val_str = m.group(1).strip()
+            if val_str in seen_targets:
+                continue
+            val_num = _parse_number(val_str)
+            if val_num is None or val_num <= 0:
+                continue
+            seen_targets.add(val_str)
+            ops.append(
+                EditOperation(
+                    op="replace",
+                    target=val_str,
+                    replacement=_format_scaled_currency(val_str, ratio),
+                )
+            )
+    return ops
 
 
 def _split_clauses(instruction: str) -> list[str]:
@@ -223,6 +305,11 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
     """Smart deterministic natural-language edit parser requiring zero external API key."""
     clauses = _split_clauses(instruction)
     ops: list[EditOperation] = []
+    proportional_requests: list[tuple[str, str]] = []
+    total_label_re = re.compile(
+        r"\b(?:total|final\s*price|grand\s*total|total\s*amount|total\s*fare|amount\s*payable|balance\s*due|price|bill)\b",
+        flags=re.I,
+    )
 
     for clause in clauses:
         c = re.sub(r"^(?:and|then|also)\s+", "", clause.strip(), flags=re.I).strip()
@@ -279,9 +366,12 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
                     for line in doc_text.splitlines()
                 )
                 label_val = _find_value_near_label(doc_text, resolved) if is_label_only else None
-                if label_val and new_part.lower() != label_val.lower() and not re.search(r"[A-Za-z]{3,}", new_part):
+                looks_like_value = bool(re.search(r"[\d₹$€£]", new_part)) or not re.search(r"[A-Za-z]{3,}", new_part)
+                if label_val and new_part.lower() != label_val.lower() and looks_like_value:
                     final_new = _preserve_currency_prefix(label_val, new_part)
                     ops.append(EditOperation(op="replace", target=label_val, replacement=final_new))
+                    if total_label_re.search(resolved):
+                        proportional_requests.append((label_val, final_new))
                 else:
                     ops.append(EditOperation(op="replace", target=resolved, replacement=new_part))
             else:
@@ -289,6 +379,8 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
                 if inferred:
                     final_new = _preserve_currency_prefix(inferred, new_part)
                     ops.append(EditOperation(op="replace", target=inferred, replacement=final_new))
+                    if total_label_re.search(resolved):
+                        proportional_requests.append((inferred, final_new))
                 else:
                     ops.append(EditOperation(op="replace", target=resolved, replacement=new_part))
             continue
@@ -307,6 +399,25 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
                 final_new = _preserve_currency_prefix(inferred, new_num)
                 ops.append(EditOperation(op="replace", target=inferred, replacement=final_new))
                 continue
+
+    # Deduplicate explicit ops by (op, target) preserving order
+    seen_op_keys: set[tuple[str, str]] = set()
+    deduped_ops: list[EditOperation] = []
+    for o in ops:
+        k = (o.op, o.target)
+        if k not in seen_op_keys:
+            seen_op_keys.add(k)
+            deduped_ops.append(o)
+    ops = deduped_ops
+
+    # Proportionally scale related fare/discount/GST items when a total price was updated
+    if proportional_requests:
+        explicit_targets = {o.target for o in ops}
+        for old_tot, new_tot in proportional_requests:
+            for prop_op in _build_proportional_price_ops(doc_text, old_tot, new_tot):
+                if prop_op.target not in explicit_targets:
+                    explicit_targets.add(prop_op.target)
+                    ops.append(prop_op)
 
     summary = (
         f"Applied {len(ops)} modification(s) via Smart Local Engine."

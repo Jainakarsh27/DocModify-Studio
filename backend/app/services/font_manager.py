@@ -225,6 +225,33 @@ def resolve_best_font(
 
     local_entries = scan_local_fonts()
 
+    # 0. Preserve native Base14 Type1 fonts (Helvetica, Times-Roman, Courier) when input is already Base14
+    # and replacement text fits cleanly in WinAnsi (avoids injecting extra TTF/Type0 fonts into Type1 PDFs).
+    base14_exact = {
+        "helvetica": "helv",
+        "helvetica-bold": "hebo",
+        "helvetica-oblique": "heit",
+        "helvetica-boldoblique": "hebi",
+        "times-roman": "tiro",
+        "times-bold": "tibo",
+        "times-italic": "tiit",
+        "times-bolditalic": "tibi",
+        "courier": "cour",
+        "courier-bold": "cobo",
+        "courier-oblique": "coit",
+        "courier-boldoblique": "cobi",
+    }
+    if "+" not in raw_font and clean.lower() in base14_exact:
+        base_code = base14_exact[clean.lower()]
+        base_font = fitz.Font(base_code)
+        try:
+            required_text.encode("cp1252")
+            winansi_ok = True
+        except UnicodeEncodeError:
+            winansi_ok = False
+        if winansi_ok and _supports_text(base_font):
+            return base_code, None, base_font
+
     # 1. Exact or near-exact match in custom/ then library/
     for source_pref in ("custom", "library"):
         pool = [e for e in local_entries if e["source"] == source_pref]

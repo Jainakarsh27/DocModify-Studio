@@ -3,7 +3,8 @@
 import React, { useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Download, Sparkles, UploadCloud } from "lucide-react";
 import {
-  resolveBackendUrl,
+  downloadViaBlob,
+  runComparePdfs,
   runCompressPdf,
   runMergePdfs,
   runPdfToWord,
@@ -57,6 +58,13 @@ const TOOL_META: Record<
     multiple: false,
     cta: "Convert to PDF",
   },
+  "compare-pdf": {
+    title: "Compare Two PDFs",
+    subtitle: "Select 2 PDFs to inspect text differences, similarity percentage, and structural integrity.",
+    accept: ".pdf",
+    multiple: true,
+    cta: "Compare PDFs Now",
+  },
 };
 
 export default function PdfUtilityRunner({
@@ -75,6 +83,17 @@ export default function PdfUtilityRunner({
     fileName: string;
     docSession?: DocumentSession;
   } | null>(null);
+  const [compareResult, setCompareResult] = useState<{
+    page_count_a: number;
+    page_count_b: number;
+    similarity_percent: number;
+    added_count: number;
+    removed_count: number;
+    diff_lines: Array<{ type: "added" | "removed"; text: string }>;
+    audit_a?: { status: string; eof_count: number; date_mismatch: boolean; mixed_subsets: boolean; flags: string[] };
+    audit_b?: { status: string; eof_count: number; date_mismatch: boolean; mixed_subsets: boolean; flags: string[] };
+    summary: string;
+  } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleSelect = (fileList: FileList | null) => {
@@ -82,6 +101,7 @@ export default function PdfUtilityRunner({
     const arr = Array.from(fileList);
     setFiles((prev) => (meta.multiple ? [...prev, ...arr] : arr.slice(0, 1)));
     setResult(null);
+    setCompareResult(null);
     setError(null);
   };
 
@@ -132,6 +152,9 @@ export default function PdfUtilityRunner({
           fileName: res.file_name,
           docSession: res,
         });
+      } else if (tool === "compare-pdf") {
+        const res = await runComparePdfs(files[0], files[1]);
+        setCompareResult(res);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Operation failed");
@@ -215,6 +238,7 @@ export default function PdfUtilityRunner({
                 onClick={() => {
                   setFiles([]);
                   setResult(null);
+                  setCompareResult(null);
                 }}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
@@ -223,7 +247,11 @@ export default function PdfUtilityRunner({
             )}
             <button
               type="button"
-              disabled={busy || files.length === 0 || (tool === "merge-pdf" && files.length < 2)}
+              disabled={
+                busy ||
+                files.length === 0 ||
+                ((tool === "merge-pdf" || tool === "compare-pdf") && files.length < 2)
+              }
               onClick={handleRun}
               className="rounded-xl bg-[#e5322d] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#cc2621] disabled:opacity-50 cursor-pointer"
             >
@@ -238,14 +266,20 @@ export default function PdfUtilityRunner({
                 {result.message}
               </div>
               <div className="mt-3 flex flex-wrap gap-2.5">
-                <a
-                  href={resolveBackendUrl(result.downloadUrl)}
-                  download={result.fileName}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await downloadViaBlob(result.downloadUrl, result.fileName);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Download failed");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download {result.fileName}
-                </a>
+                </button>
                 {result.docSession && (
                   <button
                     type="button"
@@ -257,6 +291,54 @@ export default function PdfUtilityRunner({
                   </button>
                 )}
               </div>
+            </div>
+          )}
+          {compareResult && (
+            <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold text-slate-900">
+                  Similarity: {compareResult.similarity_percent}%
+                </span>
+                <span className="text-xs font-semibold text-slate-600">
+                  +{compareResult.added_count} added · -{compareResult.removed_count} removed
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">{compareResult.summary}</p>
+              {(compareResult.audit_a || compareResult.audit_b) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  {compareResult.audit_a && (
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5">
+                      <div className="font-bold text-slate-800">File 1 Integrity: {compareResult.audit_a.status}</div>
+                      <div className="text-slate-500 mt-0.5">EOF markers: {compareResult.audit_a.eof_count}</div>
+                    </div>
+                  )}
+                  {compareResult.audit_b && (
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5">
+                      <div className="font-bold text-slate-800">File 2 Integrity: {compareResult.audit_b.status}</div>
+                      <div className="text-slate-500 mt-0.5">EOF markers: {compareResult.audit_b.eof_count}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {compareResult.diff_lines.length > 0 ? (
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[11px] space-y-1">
+                  {compareResult.diff_lines.map((d, i) => (
+                    <div
+                      key={i}
+                      className={
+                        d.type === "added"
+                          ? "bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded"
+                          : "bg-rose-50 text-rose-800 px-1.5 py-0.5 rounded"
+                      }
+                    >
+                      {d.type === "added" ? "+ " : "- "}
+                      {d.text}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-emerald-700 font-semibold">No text differences found between both PDFs.</p>
+              )}
             </div>
           )}
         </div>

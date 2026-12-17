@@ -214,18 +214,20 @@ def extract_pdf_structure(pdf_path: str | Path) -> dict[str, Any]:
 
                 ocr_lines: list[dict[str, Any]] = []
                 img_dims = (iw, ih)
-                try:
-                    if xref not in ocr_cache:
-                        raw = doc.extract_image(xref)
-                        if raw and raw.get("image"):
-                            ocr_cache[xref] = extract_ocr_lines_from_bytes(
-                                raw["image"], td_path, tag=f"struct_{xref}"
-                            )
-                        else:
-                            ocr_cache[xref] = ((iw, ih), [])
-                    img_dims, ocr_lines = ocr_cache[xref]
-                except Exception:
-                    ocr_lines = []
+                # Run OCR on embedded images large enough to hold readable text (skip tiny icons/dividers)
+                if (not full_lines or (iw >= 100 and ih >= 40)) and len(embedded_images) < 8:
+                    try:
+                        if xref not in ocr_cache:
+                            raw = doc.extract_image(xref)
+                            if raw and raw.get("image"):
+                                ocr_cache[xref] = extract_ocr_lines_from_bytes(
+                                    raw["image"], td_path, tag=f"struct_{xref}"
+                                )
+                            else:
+                                ocr_cache[xref] = ((iw, ih), [])
+                        img_dims, ocr_lines = ocr_cache[xref]
+                    except Exception:
+                        ocr_lines = []
 
                 embedded_images.append(
                     {
@@ -449,6 +451,11 @@ def apply_pdf_operations(
 ) -> list[AppliedChange]:
     """Apply exact style-preserving edits to a PDF and save to output_path."""
     doc = fitz.open(str(input_path))
+    orig_meta = dict(doc.metadata or {})
+    try:
+        orig_xmp = doc.get_xml_metadata() or ""
+    except Exception:
+        orig_xmp = ""
     results_by_idx: dict[int, AppliedChange] = {}
     ocr_pending: list[tuple[int, EditOperation]] = []
 
@@ -881,7 +888,23 @@ def apply_pdf_operations(
                 )
 
     changes = [results_by_idx[i] for i in range(len(operations)) if i in results_by_idx]
-    doc.save(str(output_path), garbage=3, deflate=True)
+    try:
+        doc.subset_fonts()
+    except Exception:
+        pass
+    if orig_meta:
+        try:
+            doc.set_metadata(orig_meta)
+        except Exception:
+            pass
+    try:
+        if orig_xmp:
+            doc.set_xml_metadata(orig_xmp)
+        else:
+            doc.del_xml_metadata()
+    except Exception:
+        pass
+    doc.save(str(output_path), garbage=4, deflate=True, clean=True)
     doc.close()
     return changes
 
@@ -893,7 +916,7 @@ def render_pdf_previews(pdf_path: str | Path, out_dir: str | Path, max_pages: in
     doc = fitz.open(str(pdf_path))
     filenames: list[str] = []
     for idx in range(min(len(doc), max_pages)):
-        pix = doc[idx].get_pixmap(dpi=150, alpha=False)
+        pix = doc[idx].get_pixmap(dpi=115, alpha=False)
         fname = f"page_{idx + 1}.png"
         pix.save(str(out_path / fname))
         filenames.append(fname)

@@ -1,0 +1,127 @@
+from pathlib import Path
+import fitz
+
+from app.services.ai_planner import parse_instruction_fallback
+from app.services.pdf_tools import compare_pdfs
+
+
+def test_distance_and_time_fallback_parsing():
+    doc_text = "Trip Receipt\nDistance: 10.5 km\nTime: 24 mins\nTotal: ₹250.00"
+    _, ops_dist = parse_instruction_fallback("change distance to 15.2 km", doc_text, "pdf")
+    assert any(op.target == "10.5 km" and op.replacement == "15.2 km" for op in ops_dist)
+
+    _, ops_time = parse_instruction_fallback("update time to 35 mins", doc_text, "pdf")
+    assert any(op.target == "24 mins" and op.replacement == "35 mins" for op in ops_time)
+
+
+def test_proportional_price_recalculation():
+    doc_text = (
+        "Ride Fare: ₹200.00\n"
+        "Discount: ₹20.00\n"
+        "GST: ₹18.00\n"
+        "Total: ₹198.00"
+    )
+    _, ops = parse_instruction_fallback("change total to 396.00", doc_text, "pdf")
+    targets = {op.target: op.replacement for op in ops}
+    assert targets.get("₹198.00") == "₹396.00"
+    assert targets.get("₹200.00") == "₹400.00"
+    assert targets.get("₹20.00") == "₹40.00"
+    assert targets.get("₹18.00") == "₹36.00"
+
+
+def test_compare_pdfs(tmp_path: Path):
+    pdf_a = tmp_path / "a.pdf"
+    pdf_b = tmp_path / "b.pdf"
+
+    d1 = fitz.open()
+    p1 = d1.new_page()
+    p1.insert_text((72, 72), "Invoice #101\nTotal: $100\nThank you")
+    d1.save(str(pdf_a))
+    d1.close()
+
+    d2 = fitz.open()
+    p2 = d2.new_page()
+    p2.insert_text((72, 72), "Invoice #101\nTotal: $150\nThank you")
+    d2.save(str(pdf_b))
+    d2.close()
+
+    res = compare_pdfs(pdf_a, pdf_b)
+    assert res["page_count_a"] == 1
+    assert res["page_count_b"] == 1
+    assert 0 < res["similarity_percent"] < 100
+    assert res["added_count"] >= 1
+    assert res["removed_count"] >= 1
+
+
+def test_pdf_forensic_clean_save_and_metadata(tmp_path: Path):
+    from app.models import EditOperation
+    from app.services.pdf_editor import apply_pdf_operations
+
+    in_pdf = tmp_path / "orig.pdf"
+    out_pdf = tmp_path / "edited.pdf"
+
+    d = fitz.open()
+    p = d.new_page()
+    p.insert_text((72, 72), "Total Fare: $100.00")
+    d.set_metadata({
+        "producer": "Skia/PDF m120",
+        "creator": "Chromium",
+        "creationDate": "D:20261022100000+05'30'",
+        "modDate": "D:20261022100000+05'30'",
+    })
+    d.save(str(in_pdf))
+    d.close()
+
+    apply_pdf_operations(in_pdf, out_pdf, [EditOperation(op="replace", target="$100.00", replacement="$150.00")])
+
+    raw = out_pdf.read_bytes()
+    assert raw.count(b"%%EOF") == 1
+
+    d_out = fitz.open(str(out_pdf))
+    meta = d_out.metadata or {}
+    d_out.close()
+    assert meta.get("producer") == "Skia/PDF m120"
+    assert meta.get("creator") == "Chromium"
+    assert meta.get("creationDate") == "D:20261022100000+05'30'"
+    assert meta.get("modDate") == "D:20261022100000+05'30'"
+
+
+def test_pdf_passes_forensic_integrity_after_edit(tmp_path: Path):
+    from app.models import EditOperation
+    from app.services.pdf_editor import apply_pdf_operations
+    from app.services.pdf_tools import audit_pdf_integrity
+
+    # 1. Base14 Type1 PDF (Helvetica) should remain clean Base14 without injecting TTF
+    b14_in = tmp_path / "base14_in.pdf"
+    b14_out = tmp_path / "base14_out.pdf"
+    d1 = fitz.open()
+    p1 = d1.new_page()
+    p1.insert_text((72, 72), "Amount: $200.00", fontname="helv", fontsize=12)
+    d1.set_metadata({"producer": "PyPDF", "creator": "App", "creationDate": "D:20261022100000Z", "modDate": "D:20261022100000Z"})
+    d1.save(str(b14_in), garbage=4, deflate=True, clean=True)
+    d1.close()
+
+    apply_pdf_operations(b14_in, b14_out, [EditOperation(op="replace", target="$200.00", replacement="$350.00")])
+    audit1 = audit_pdf_integrity(b14_out)
+    assert audit1["status"] == "No signs of editing found"
+    assert audit1["flags"] == []
+
+    # 2. Subsetted TTF PDF should stay fully subsetted with no mixed subsets, single EOF, matching dates
+    ttf_in = tmp_path / "ttf_in.pdf"
+    ttf_out = tmp_path / "ttf_out.pdf"
+    d2 = fitz.open()
+    p2 = d2.new_page()
+    p2.insert_font(fontname="F0", fontfile="fonts/Roboto-Regular.ttf")
+    p2.insert_text((72, 72), "Total Fare: $100.00", fontname="F0", fontsize=12)
+    d2.subset_fonts()
+    d2.set_metadata({"producer": "Skia/PDF", "creator": "Chromium", "creationDate": "D:20261022100000Z", "modDate": "D:20261022100000Z"})
+    d2.save(str(ttf_in), garbage=4, deflate=True, clean=True)
+    d2.close()
+
+    apply_pdf_operations(ttf_in, ttf_out, [EditOperation(op="replace", target="$100.00", replacement="$150.00")])
+    audit2 = audit_pdf_integrity(ttf_out)
+    assert audit2["status"] == "No signs of editing found"
+    assert audit2["flags"] == []
+    assert audit2["eof_count"] == 1
+    assert audit2["mixed_subsets"] is False
+    assert audit2["date_mismatch"] is False

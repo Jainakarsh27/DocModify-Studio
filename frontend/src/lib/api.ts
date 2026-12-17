@@ -542,3 +542,75 @@ export async function runWordToPdf(file: File) {
   });
   return parseJsonOrThrow<DocumentSession & { pages: number }>(res);
 }
+
+export async function downloadViaBlob(pathOrUrl: string, fallbackFileName: string) {
+  const url = resolveBackendUrl(pathOrUrl);
+  const res = await fetch(url, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    let msg = `Download failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.detail) msg = String(data.detail);
+    } catch {
+      // ignore non-json error body
+    }
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  let fileName = fallbackFileName;
+  const cd = res.headers.get("content-disposition") || "";
+  const m = cd.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+  if (m && m[1]) {
+    fileName = decodeURIComponent(m[1].trim());
+  }
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+}
+
+export async function runComparePdfs(fileA: File, fileB: File) {
+  const fd = new FormData();
+  fd.append("file_a", fileA);
+  fd.append("file_b", fileB);
+  const res = await fetch(`${API_BASE}/api/tools/compare`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: fd,
+  });
+  return parseJsonOrThrow<{
+    page_count_a: number;
+    page_count_b: number;
+    similarity_percent: number;
+    added_count: number;
+    removed_count: number;
+    diff_lines: Array<{ type: "added" | "removed"; text: string }>;
+    audit_a?: {
+      status: string;
+      eof_count: number;
+      date_mismatch: boolean;
+      mixed_subsets: boolean;
+      fonts: string[];
+      producer: string;
+      creator: string;
+      flags: string[];
+    };
+    audit_b?: {
+      status: string;
+      eof_count: number;
+      date_mismatch: boolean;
+      mixed_subsets: boolean;
+      fonts: string[];
+      producer: string;
+      creator: string;
+      flags: string[];
+    };
+    summary: string;
+  }>(res);
+}

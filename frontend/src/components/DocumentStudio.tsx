@@ -10,8 +10,11 @@ import {
   RotateCcw,
   ZoomIn,
   ZoomOut,
+  Plus,
+  Trash2,
+  Edit3,
 } from "lucide-react";
-import { resolveBackendUrl } from "@/lib/api";
+import { applyDirectOperations, downloadViaBlob, resolveBackendUrl } from "@/lib/api";
 import type { DocxParagraphBlock, DocxTableBlock, DocumentSession } from "@/types/doc";
 
 interface DocumentStudioProps {
@@ -20,6 +23,7 @@ interface DocumentStudioProps {
   onBackToHub: () => void;
   onReset: () => void;
   onPickTextForPrompt: (snippet: string) => void;
+  onApplyDirect?: (ops: Array<{ op: "replace"; target: string; replacement: string }>) => Promise<void>;
 }
 
 export default function DocumentStudio({
@@ -28,9 +32,16 @@ export default function DocumentStudio({
   onBackToHub,
   onReset,
   onPickTextForPrompt,
+  onApplyDirect,
 }: DocumentStudioProps) {
   const [zoom, setZoom] = useState(100);
   const [showTextInspector, setShowTextInspector] = useState(true);
+  const [showManualEditor, setShowManualEditor] = useState(false);
+  const [manualRows, setManualRows] = useState<Array<{ target: string; replacement: string }>>([
+    { target: "", replacement: "" },
+  ]);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualMsg, setManualMsg] = useState<string | null>(null);
   const [activeSheetIdx, setActiveSheetIdx] = useState(0);
 
   const { preview } = session;
@@ -128,6 +139,19 @@ export default function DocumentStudio({
             </div>
           )}
 
+          <button
+            type="button"
+            onClick={() => setShowManualEditor((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              showManualEditor
+                ? "border-rose-300 bg-rose-50 text-rose-700"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            Manual Multi-Edit
+          </button>
+
           {session.version > 0 && (
             <button
               type="button"
@@ -140,16 +164,135 @@ export default function DocumentStudio({
             </button>
           )}
 
-          <a
-            href={resolveBackendUrl(session.download_url)}
-            download
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5322d] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#cc2621] transition"
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              try {
+                const stem = session.file_name.replace(/\.[^.]+$/, "");
+                await downloadViaBlob(
+                  session.download_url,
+                  `${stem}_edited.${session.doc_type === "image" ? "png" : session.doc_type}`
+                );
+              } catch (err) {
+                alert(err instanceof Error ? err.message : "Download failed");
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5322d] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#cc2621] transition disabled:opacity-50 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Download {session.doc_type.toUpperCase()}
-          </a>
+          </button>
         </div>
       </div>
+
+      {/* Manual Multi-Change Editor (works alongside AI prompt) */}
+      {showManualEditor && (
+        <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-700">
+              Manual Multi-Change Editor (Bidirectional with AI Prompt)
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setManualRows((prev) => [...prev, { target: "", replacement: "" }])
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              Add Change
+            </button>
+          </div>
+          <div className="space-y-1.5 max-h-40 overflow-y-auto">
+            {manualRows.map((row, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={row.target}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setManualRows((prev) =>
+                      prev.map((r, i) => (i === idx ? { ...r, target: val } : r))
+                    );
+                  }}
+                  placeholder="Find exact text (e.g. ₹500 or 10 km)"
+                  className="flex-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:border-rose-400 focus:outline-none"
+                />
+                <span className="text-xs text-slate-400">→</span>
+                <input
+                  type="text"
+                  value={row.replacement}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setManualRows((prev) =>
+                      prev.map((r, i) => (i === idx ? { ...r, replacement: val } : r))
+                    );
+                  }}
+                  placeholder="Replace with..."
+                  className="flex-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:border-rose-400 focus:outline-none"
+                />
+                {manualRows.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setManualRows((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    title="Remove row"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-[11px] text-slate-500">
+              {manualMsg || "You can type manual changes even while an AI prompt is running."}
+            </span>
+            <button
+              type="button"
+              disabled={manualBusy}
+              onClick={async () => {
+                const validOps = manualRows
+                  .filter((r) => r.target.trim().length > 0)
+                  .map((r) => ({
+                    op: "replace" as const,
+                    target: r.target.trim(),
+                    replacement: r.replacement,
+                  }));
+                if (validOps.length === 0) {
+                  setManualMsg("Enter at least one target text to replace.");
+                  return;
+                }
+                setManualBusy(true);
+                setManualMsg(null);
+                try {
+                  if (onApplyDirect) {
+                    await onApplyDirect(validOps);
+                  } else {
+                    await applyDirectOperations({
+                      docId: session.doc_id,
+                      operations: validOps,
+                    });
+                  }
+                  setManualMsg(`Applied ${validOps.length} manual change(s).`);
+                } catch (err) {
+                  setManualMsg(
+                    err instanceof Error ? err.message : "Failed to apply manual changes."
+                  );
+                } finally {
+                  setManualBusy(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            >
+              {manualBusy ? "Applying..." : "Apply All Changes"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Preserved Styles Strip */}
       {styles.length > 0 && (

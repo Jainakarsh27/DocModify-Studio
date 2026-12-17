@@ -10,7 +10,8 @@ export type ToolId =
   | "split-pdf"
   | "compress-pdf"
   | "pdf-to-word"
-  | "word-to-pdf";
+  | "word-to-pdf"
+  | "compare-pdf";
 
 export interface StyleBadge {
   font: string;

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, FileUp, Layers, Minimize2, Scissors, Wrench } from "lucide-react";
+import { Columns2, FileText, FileUp, Layers, Minimize2, Scissors, Wrench } from "lucide-react";
 import AuthGuard from "@/components/AuthGuard";
 import PdfUtilityRunner from "@/components/PdfUtilityRunner";
 import type { ToolId } from "@/types/doc";
@@ -48,6 +48,13 @@ const TOOLS: {
     desc: "Convert .docx documents into crisp styled PDFs.",
     icon: <FileUp className="w-6 h-6" />,
     accent: "from-amber-500 to-orange-600",
+  },
+  {
+    id: "compare-pdf",
+    title: "Compare PDF",
+    desc: "Compare two PDFs for text changes, similarity score, and structural integrity.",
+    icon: <Columns2 className="w-6 h-6" />,
+    accent: "from-violet-500 to-purple-600",
   },
 ];
 
