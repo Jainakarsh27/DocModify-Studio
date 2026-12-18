@@ -222,6 +222,13 @@ def init_db() -> None:
         created_at DOUBLE PRECISION NOT NULL,
         updated_at DOUBLE PRECISION NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS document_blobs (
+        doc_id TEXT PRIMARY KEY,
+        meta_json TEXT NOT NULL,
+        original_b64 TEXT NOT NULL,
+        current_b64 TEXT NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS templates (
         id TEXT PRIMARY KEY,
         owner_id TEXT,
@@ -273,6 +280,13 @@ def init_db() -> None:
         max_version INTEGER NOT NULL DEFAULT 0,
         thumbnail_url TEXT,
         created_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS document_blobs (
+        doc_id TEXT PRIMARY KEY,
+        meta_json TEXT NOT NULL,
+        original_b64 TEXT NOT NULL,
+        current_b64 TEXT NOT NULL,
         updated_at REAL NOT NULL
     );
     CREATE TABLE IF NOT EXISTS templates (
@@ -608,9 +622,68 @@ def list_documents_for_user(owner_id: str, limit: int = 50) -> list[dict[str, An
 def delete_document_record(doc_id: str) -> None:
     def _op(conn: _DBSession) -> None:
         conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
+        conn.execute("DELETE FROM document_blobs WHERE doc_id = ?", (doc_id,))
         conn.commit()
 
     _with_write(_op)
+
+
+def save_document_blob(
+    doc_id: str,
+    meta_json: str,
+    original_bytes: bytes,
+    current_bytes: bytes,
+) -> None:
+    """Persist document metadata and original/current file bytes in DB so sessions survive container restarts."""
+    import base64
+
+    if len(original_bytes) > 10 * 1024 * 1024 or len(current_bytes) > 10 * 1024 * 1024:
+        return
+    orig_b64 = base64.b64encode(original_bytes).decode("ascii")
+    cur_b64 = base64.b64encode(current_bytes).decode("ascii")
+    now = time.time()
+
+    def _op(conn: _DBSession) -> None:
+        existing = conn.execute("SELECT doc_id FROM document_blobs WHERE doc_id = ?", (doc_id,)).fetchone()
+        if existing:
+            conn.execute(
+                """
+                UPDATE document_blobs
+                SET meta_json = ?, original_b64 = ?, current_b64 = ?, updated_at = ?
+                WHERE doc_id = ?
+                """,
+                (meta_json, orig_b64, cur_b64, now, doc_id),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO document_blobs (doc_id, meta_json, original_b64, current_b64, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (doc_id, meta_json, orig_b64, cur_b64, now),
+            )
+        conn.commit()
+
+    _with_write(_op)
+
+
+def load_document_blob(doc_id: str) -> tuple[str, bytes, bytes] | None:
+    """Restore (meta_json, original_bytes, current_bytes) from DB if local ephemeral storage was wiped."""
+    import base64
+
+    with _db() as conn:
+        row = conn.execute(
+            "SELECT meta_json, original_b64, current_b64 FROM document_blobs WHERE doc_id = ?",
+            (doc_id,),
+        ).fetchone()
+        if not row:
+            return None
+        r = dict(row)
+        return (
+            r["meta_json"],
+            base64.b64decode(r["original_b64"]),
+            base64.b64decode(r["current_b64"]),
+        )
 
 
 def save_template_record(name: str, doc_id: str, placeholders: list[str], owner_id: str) -> dict[str, Any]:

@@ -125,3 +125,39 @@ def test_pdf_passes_forensic_integrity_after_edit(tmp_path: Path):
     assert audit2["eof_count"] == 1
     assert audit2["mixed_subsets"] is False
     assert audit2["date_mismatch"] is False
+
+
+def test_document_session_restores_after_ephemeral_storage_wipe(tmp_path: Path):
+    import shutil
+    from fastapi.testclient import TestClient
+    from app.main import STORAGE_DIR, app
+    from app.services.auth_service import register_user
+
+    client = TestClient(app)
+    reg = register_user("Persist Tester", f"persist_{tmp_path.name}@example.com", "Secret123!")
+    token = reg["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    pdf_path = tmp_path / "sample.pdf"
+    d = fitz.open()
+    pg = d.new_page()
+    pg.insert_text((72, 72), "Total Fare: $100.00")
+    d.save(str(pdf_path))
+    d.close()
+
+    with pdf_path.open("rb") as f:
+        up = client.post("/api/upload", headers=headers, files={"file": ("sample.pdf", f, "application/pdf")})
+    assert up.status_code == 200
+    doc_id = up.json()["doc_id"]
+
+    # Simulate ephemeral container storage wipe (e.g. Render redeploy/restart)
+    shutil.rmtree(STORAGE_DIR / doc_id, ignore_errors=True)
+    assert not (STORAGE_DIR / doc_id / "meta.json").exists()
+
+    # Session and preview should automatically restore from DB!
+    res = client.get(f"/api/document/{doc_id}", headers=headers)
+    assert res.status_code == 200
+    assert res.json()["doc_id"] == doc_id
+    prev_url = res.json()["preview"]["image_urls"][0]
+    p_res = client.get(prev_url, headers=headers)
+    assert p_res.status_code == 200

@@ -60,10 +60,12 @@ from app.services.auth_service import (
     list_documents_for_user,
     list_template_records,
     list_user_activity,
+    load_document_blob,
     login_user,
     login_with_google_credential,
     record_activity,
     register_user,
+    save_document_blob,
     save_template_record,
     upsert_document_record,
 )
@@ -257,9 +259,23 @@ def _doc_dir(doc_id: str) -> Path:
 
 
 def _load_meta(doc_id: str) -> dict[str, Any]:
-    meta_path = _doc_dir(doc_id) / "meta.json"
+    d_dir = _doc_dir(doc_id)
+    meta_path = d_dir / "meta.json"
     if not meta_path.exists():
-        raise HTTPException(status_code=404, detail=f"Document session '{doc_id}' not found.")
+        restored = load_document_blob(doc_id)
+        if not restored:
+            raise HTTPException(status_code=404, detail=f"Document session '{doc_id}' not found.")
+        meta_json, orig_bytes, cur_bytes = restored
+        meta = json.loads(meta_json)
+        ext = meta.get("ext", ".pdf")
+        d_dir.mkdir(parents=True, exist_ok=True)
+        (d_dir / f"original{ext}").write_bytes(orig_bytes)
+        (d_dir / f"current{ext}").write_bytes(cur_bytes)
+        ver = int(meta.get("version", 0))
+        if ver > 0:
+            (d_dir / f"v{ver}{ext}").write_bytes(cur_bytes)
+        meta_path.write_text(meta_json, encoding="utf-8")
+        return meta
     return json.loads(meta_path.read_text(encoding="utf-8"))
 
 
@@ -274,8 +290,17 @@ def _load_owned_meta(doc_id: str, user_id: str) -> dict[str, Any]:
 
 
 def _save_meta(doc_id: str, meta: dict[str, Any]) -> None:
-    meta_path = _doc_dir(doc_id) / "meta.json"
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    d_dir = _doc_dir(doc_id)
+    meta_json = json.dumps(meta, indent=2)
+    (d_dir / "meta.json").write_text(meta_json, encoding="utf-8")
+    ext = meta.get("ext", "")
+    orig_file = d_dir / f"original{ext}"
+    cur_file = d_dir / f"current{ext}"
+    if ext and orig_file.exists() and cur_file.exists():
+        try:
+            save_document_blob(doc_id, meta_json, orig_file.read_bytes(), cur_file.read_bytes())
+        except Exception:
+            pass
 
 
 def _build_preview(doc_id: str, file_path: Path, doc_type: DocType, version: int) -> dict[str, Any]:
@@ -497,9 +522,16 @@ def get_preview_asset(
     filename: str,
     user: dict[str, Any] = Depends(require_current_user),
 ):
-    _load_owned_meta(doc_id, user["id"])
+    meta = _load_owned_meta(doc_id, user["id"])
     safe_name = Path(filename).name
     target = _doc_dir(doc_id) / f"preview_v{version}" / safe_name
+    if not target.exists():
+        ext = meta.get("ext", ".pdf")
+        src = _doc_dir(doc_id) / (f"original{ext}" if version == 0 else f"v{version}{ext}")
+        if not src.exists():
+            src = _doc_dir(doc_id) / f"current{ext}"
+        if src.exists():
+            _build_preview(doc_id, src, meta["doc_type"], version=version)
     if not target.exists():
         raise HTTPException(status_code=404, detail="Preview image not found.")
     return FileResponse(

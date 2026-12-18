@@ -192,7 +192,17 @@ export default function StudioWorkspace() {
           setLogs([]);
         }
       })
-      .catch((err) => setErrorMsg(err instanceof Error ? err.message : "Could not load document"))
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : "Could not load document";
+        if (msg.toLowerCase().includes("not found") && typeof window !== "undefined") {
+          window.history.replaceState(null, "", "/studio");
+          setErrorMsg(
+            `Document session '${initialDocId}' expired during an earlier server restart. Please re-upload your file — sessions now persist automatically.`
+          );
+        } else {
+          setErrorMsg(msg);
+        }
+      })
       .finally(() => setBusy(false));
   }, [initialDocId]);
 
