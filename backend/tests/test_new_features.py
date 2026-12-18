@@ -129,12 +129,13 @@ def test_pdf_passes_forensic_integrity_after_edit(tmp_path: Path):
 
 def test_document_session_restores_after_ephemeral_storage_wipe(tmp_path: Path):
     import shutil
+    import uuid
     from fastapi.testclient import TestClient
     from app.main import STORAGE_DIR, app
     from app.services.auth_service import register_user
 
     client = TestClient(app)
-    reg = register_user("Persist Tester", f"persist_{tmp_path.name}@example.com", "Secret123!")
+    reg = register_user("Persist Tester", f"persist_{uuid.uuid4().hex[:8]}@example.com", "Secret123!")
     token = reg["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -161,3 +162,46 @@ def test_document_session_restores_after_ephemeral_storage_wipe(tmp_path: Path):
     prev_url = res.json()["preview"]["image_urls"][0]
     p_res = client.get(prev_url, headers=headers)
     assert p_res.status_code == 200
+
+
+def test_multiline_uber_receipt_proportional_pdf_edit(tmp_path: Path):
+    import uuid
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.services.auth_service import register_user
+
+    client = TestClient(app)
+    reg = register_user("Uber Tester", f"uber_{uuid.uuid4().hex[:8]}@example.com", "Secret123!")
+    headers = {"Authorization": f"Bearer {reg['token']}"}
+
+    pdf_path = tmp_path / "uber.pdf"
+    d = fitz.open()
+    pg = d.new_page()
+    pg.insert_font(fontname="F0", fontfile="fonts/Roboto-Regular.ttf")
+    pg.insert_text((40, 60), "Thanks for riding, Arzoo", fontname="F0", fontsize=18)
+    pg.insert_text((40, 100), "Total", fontname="F0", fontsize=14)
+    pg.insert_text((420, 100), "₹804.13", fontname="F0", fontsize=14)
+    pg.insert_text((40, 140), "Trip charge", fontname="F0", fontsize=11)
+    pg.insert_text((420, 140), "₹704.13", fontname="F0", fontsize=11)
+    pg.insert_text((40, 160), "Paid to airport", fontname="F0", fontsize=11)
+    pg.insert_text((420, 160), "₹250.00", fontname="F0", fontsize=11)
+    pg.insert_text((40, 180), "Promotion", fontname="F0", fontsize=11)
+    pg.insert_text((420, 180), "-₹150.00", fontname="F0", fontsize=11)
+    d.subset_fonts()
+    d.save(str(pdf_path))
+    d.close()
+
+    with pdf_path.open("rb") as f:
+        up = client.post("/api/upload", headers=headers, files={"file": ("uber.pdf", f, "application/pdf")})
+    assert up.status_code == 200
+    doc_id = up.json()["doc_id"]
+
+    ed = client.post(
+        "/api/edit",
+        headers=headers,
+        json={"doc_id": doc_id, "instruction": "change total amount to 1204.13", "model": "smart-local"},
+    )
+    assert ed.status_code == 200
+    body = ed.json()
+    assert any(c["replacement"] == "₹1204.13" and c["locations"] >= 1 for c in body["changes"])
+    assert any(c["replacement"] == "₹1054.39" and c["locations"] >= 1 for c in body["changes"])

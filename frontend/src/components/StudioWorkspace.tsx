@@ -2049,6 +2049,19 @@ export default function StudioWorkspace() {
                           )}
                         </div>
 
+                        {errorMsg && (
+                          <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 flex items-center justify-between gap-2">
+                            <span>{errorMsg}</span>
+                            <button
+                              type="button"
+                              onClick={() => setErrorMsg(null)}
+                              className="text-rose-300 hover:text-white shrink-0 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+
                         {/* Spacious Multi-Line Antigravity Prompt Box */}
                         <textarea
                           rows={4}
