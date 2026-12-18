@@ -112,26 +112,8 @@ def _find_value_near_label(doc_text: str, label: str) -> str | None:
     if not clean_label:
         return None
 
-    lines = doc_text.splitlines()
-    for i, line in enumerate(lines):
-        if clean_label.lower() in line.lower():
-            idx = line.lower().find(clean_label.lower())
-            after = line[idx + len(clean_label) :].strip()
-            after = re.sub(r"^[\s:=\-]+", "", after)
-            if after:
-                if "|" in after:
-                    parts = [p.strip() for p in after.split("|") if p.strip()]
-                    if parts:
-                        cand = re.sub(r"^[A-Z]+\d+:", "", parts[0])
-                        if cand:
-                            return cand
-                return after
-            if i + 1 < len(lines) and lines[i + 1].strip():
-                return lines[i + 1].strip()
-
-    # Smart generic aliases when user says "change amount to X" or "change total to X"
     low = clean_label.lower()
-    if low in (
+    is_money_label = low in (
         "amount",
         "total",
         "total amount",
@@ -145,7 +127,30 @@ def _find_value_near_label(doc_text: str, label: str) -> str | None:
         "amount payable",
         "net payable",
         "balance due",
-    ):
+    )
+    lines = doc_text.splitlines()
+    for i, line in enumerate(lines):
+        if clean_label.lower() in line.lower():
+            idx = line.lower().find(clean_label.lower())
+            after = line[idx + len(clean_label) :].strip()
+            after = re.sub(r"^[\s:=\-]+", "", after)
+            if after:
+                if is_money_label:
+                    m_curr = re.search(r"([₹$€£]\s?[\d,]+(?:\.\d+)?)", after)
+                    if m_curr:
+                        return m_curr.group(1)
+                if "|" in after:
+                    parts = [p.strip() for p in after.split("|") if p.strip()]
+                    if parts:
+                        cand = re.sub(r"^[A-Z]+\d+:", "", parts[0])
+                        if cand:
+                            return cand
+                return after
+            if i + 1 < len(lines) and lines[i + 1].strip():
+                return lines[i + 1].strip()
+
+    # Smart generic aliases when user says "change amount to X" or "change total to X"
+    if is_money_label:
         for i, line in enumerate(lines):
             if re.search(r"\b(?:total|amount|grand total|balance due)\b", line, flags=re.I):
                 m_curr = re.search(r"([₹$€£]\s?[\d,]+(?:\.\d+)?)", line)
@@ -200,28 +205,32 @@ def _parse_number(val: str) -> float | None:
         return None
 
 
+def _format_currency_value(template_str: str, value: float) -> str:
+    """Format a numeric value using the currency symbol, sign, commas, and decimal precision of template_str."""
+    has_decimals = "." in template_str
+    m_prefix = re.match(r"^([+\-−]?\s*[₹$€£]?\s*)", template_str)
+    prefix = m_prefix.group(1) if m_prefix else ""
+    if has_decimals:
+        dec_part = template_str.split(".")[-1]
+        dec_len = len(re.sub(r"\D", "", dec_part)) or 2
+        formatted = f"{value:,.{dec_len}f}" if "," in template_str else f"{value:.{dec_len}f}"
+    else:
+        formatted = f"{round(value):,}" if "," in template_str else f"{round(value)}"
+    return f"{prefix}{formatted}"
+
+
 def _format_scaled_currency(original_str: str, ratio: float) -> str:
     """Scale a currency/numeric string by ratio while preserving symbol, sign, and decimal places."""
     num = _parse_number(original_str)
     if num is None:
         return original_str
-    scaled = num * ratio
-    has_decimals = "." in original_str
-    m_prefix = re.match(r"^([+\-−]?\s*[₹$€£]?\s*)", original_str)
-    prefix = m_prefix.group(1) if m_prefix else ""
-    if has_decimals:
-        dec_part = original_str.split(".")[-1]
-        dec_len = len(re.sub(r"\D", "", dec_part)) or 2
-        formatted = f"{scaled:,.{dec_len}f}" if "," in original_str else f"{scaled:.{dec_len}f}"
-    else:
-        formatted = f"{round(scaled):,}" if "," in original_str else f"{round(scaled)}"
-    return f"{prefix}{formatted}"
+    return _format_currency_value(original_str, num * ratio)
 
 
 def _build_proportional_price_ops(
     doc_text: str, old_total_str: str, new_total_str: str
 ) -> list[EditOperation]:
-    """Proportionally recalculate related fare, discount, GST/tax, and subtotal amounts."""
+    """Proportionally recalculate fare/discount/fees and enforce 5% total GST+SGST+CGST."""
     old_num = _parse_number(old_total_str)
     new_num = _parse_number(new_total_str)
     if not old_num or not new_num or old_num <= 0 or abs(old_num - new_num) < 1e-6:
@@ -235,17 +244,25 @@ def _build_proportional_price_ops(
         r"convenience\s*fee|platform\s*fee|booking\s*fee|toll|tolls|surcharge|tip|waiting\s*charge|rounding)\b",
         flags=re.I,
     )
-    skip_tax_re = re.compile(r"\b(?:gst|cgst|sgst|igst|tax|vat|tax\s*invoice)\b", flags=re.I)
+    split_gst_re = re.compile(r"\b(?:cgst|sgst)\b", flags=re.I)
+    total_gst_re = re.compile(r"\b(?:gst|igst)\b", flags=re.I)
     curr_re = re.compile(r"([+\-−]?\s*[₹$€£]\s*[\d,]+(?:\.\d+)?)")
     ops: list[EditOperation] = []
     seen_targets: set[str] = {old_total_str.strip()}
 
+    # Combined GST + SGST + CGST = 5% of base (i.e. new_total * 5 / 105)
+    total_tax_amount = new_num * (5.0 / 105.0)
+    split_tax_amount = new_num * (2.5 / 105.0)
+
     lines = doc_text.splitlines()
     for i, line in enumerate(lines):
-        if skip_tax_re.search(line):
+        is_split_gst = bool(split_gst_re.search(line))
+        is_total_gst = bool(total_gst_re.search(line)) and not is_split_gst
+        is_price_line = bool(price_label_re.search(line))
+
+        if not (is_split_gst or is_total_gst or is_price_line):
             continue
-        if not price_label_re.search(line):
-            continue
+
         matches = list(curr_re.finditer(line))
         if not matches and i + 1 < len(lines):
             # Also check immediately following line if label and amount are stacked
@@ -260,11 +277,17 @@ def _build_proportional_price_ops(
             if val_num is None or val_num <= 0:
                 continue
             seen_targets.add(val_str)
+            if is_split_gst:
+                rep_val = _format_currency_value(val_str, split_tax_amount)
+            elif is_total_gst:
+                rep_val = _format_currency_value(val_str, total_tax_amount)
+            else:
+                rep_val = _format_scaled_currency(val_str, ratio)
             ops.append(
                 EditOperation(
                     op="replace",
                     target=val_str,
-                    replacement=_format_scaled_currency(val_str, ratio),
+                    replacement=rep_val,
                 )
             )
     return ops
@@ -390,7 +413,11 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
                     re.match(rf"^{re.escape(resolved)}\s*(?:[:=\-]|$)", line.strip(), flags=re.I)
                     for line in doc_text.splitlines()
                 )
-                label_val = _find_value_near_label(doc_text, resolved) if is_label_only else None
+                label_val = (
+                    _find_value_near_label(doc_text, resolved)
+                    if (is_label_only or total_label_re.fullmatch(resolved.strip()))
+                    else None
+                )
                 looks_like_value = bool(re.search(r"[\d₹$€£]", new_part)) or not re.search(r"[A-Za-z]{3,}", new_part)
                 if label_val and new_part.lower() != label_val.lower() and looks_like_value:
                     final_new = _preserve_currency_prefix(label_val, new_part)

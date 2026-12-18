@@ -18,15 +18,23 @@ def test_proportional_price_recalculation():
     doc_text = (
         "Ride Fare: ₹200.00\n"
         "Discount: ₹20.00\n"
-        "GST: ₹18.00\n"
-        "Total: ₹198.00"
+        "CGST: ₹9.00\n"
+        "SGST: ₹9.00\n"
+        "Total: ₹210.00"
     )
-    _, ops = parse_instruction_fallback("change total to 396.00", doc_text, "pdf")
+    _, ops = parse_instruction_fallback("change total to 420.00", doc_text, "pdf")
     targets = {op.target: op.replacement for op in ops}
-    assert targets.get("₹198.00") == "₹396.00"
+    assert targets.get("₹210.00") == "₹420.00"
     assert targets.get("₹200.00") == "₹400.00"
     assert targets.get("₹20.00") == "₹40.00"
-    assert "₹18.00" not in targets  # GST/tax must NOT be auto-modified
+    # Combined CGST (2.5%) + SGST (2.5%) = 5% of base (420 * 5/105 = 20.00 -> 10.00 each)
+    assert targets.get("₹9.00") == "₹10.00"
+
+    doc_gst = "Trip charge: ₹1000.00\nThe total of ₹1050.00 has a GST of ₹90.00 included."
+    _, ops_gst = parse_instruction_fallback("change total to 2100.00", doc_gst, "pdf")
+    t_gst = {op.target: op.replacement for op in ops_gst}
+    assert t_gst.get("₹1050.00") == "₹2100.00"
+    assert t_gst.get("₹90.00") == "₹100.00"  # 2100 * 5/105 = 100.00 (5% total GST)
 
 
 def test_compare_pdfs(tmp_path: Path):
