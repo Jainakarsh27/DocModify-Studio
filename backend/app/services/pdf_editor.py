@@ -821,10 +821,25 @@ def apply_pdf_operations(
             page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE)
 
             # Register any embedded font buffers AFTER redactions so apply_redactions cannot strip them
+            existing_res_names: set[str] = {str(f[4]) for f in page.get_fonts(full=True) if len(f) > 4 and f[4]}
+            font_remap: dict[tuple[str, str | None, bool], str] = {}
             registered_buf_keys: set[str] = set()
             for task in draw_tasks:
                 fb = task.get("font_buffer")
+                ff = task.get("font_file")
                 fk = task["font_key"]
+                if ff or fb is not None:
+                    map_k = (fk, ff, fb is not None)
+                    if map_k not in font_remap:
+                        cand_fk = fk
+                        if cand_fk in existing_res_names:
+                            suffix = 1
+                            while f"{fk}_{suffix}" in existing_res_names:
+                                suffix += 1
+                            cand_fk = f"{fk}_{suffix}"
+                        existing_res_names.add(cand_fk)
+                        font_remap[map_k] = cand_fk
+                    fk = font_remap[map_k]
                 if fb is not None and fk not in registered_buf_keys:
                     page.insert_font(fontname=fk, fontbuffer=fb)
                     registered_buf_keys.add(fk)
@@ -834,8 +849,8 @@ def apply_pdf_operations(
                     "fontsize": task["size"],
                     "color": task["color"],
                 }
-                if task.get("font_file") and fb is None:
-                    kwargs["fontfile"] = task["font_file"]
+                if ff and fb is None:
+                    kwargs["fontfile"] = ff
 
                 page.insert_text(task["origin"], task["text"], **kwargs)
 

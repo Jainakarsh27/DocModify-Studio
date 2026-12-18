@@ -231,16 +231,19 @@ def _build_proportional_price_ops(
     price_label_re = re.compile(
         r"\b(?:trip\s*charge|trip\s*fare|paid\s*to\s*airport|airport(?:\s*fee|\s*charge)?|"
         r"fare|base\s*fare|ride\s*fare|distance\s*fare|time\s*fare|subtotal|sub\s*total|"
-        r"discount|promotion|promo|coupon|gst|cgst|sgst|igst|tax|vat|service\s*charge|"
+        r"discount|promotion|promo|coupon|service\s*charge|"
         r"convenience\s*fee|platform\s*fee|booking\s*fee|toll|tolls|surcharge|tip|waiting\s*charge|rounding)\b",
         flags=re.I,
     )
+    skip_tax_re = re.compile(r"\b(?:gst|cgst|sgst|igst|tax|vat|tax\s*invoice)\b", flags=re.I)
     curr_re = re.compile(r"([+\-−]?\s*[₹$€£]\s*[\d,]+(?:\.\d+)?)")
     ops: list[EditOperation] = []
     seen_targets: set[str] = {old_total_str.strip()}
 
     lines = doc_text.splitlines()
     for i, line in enumerate(lines):
+        if skip_tax_re.search(line):
+            continue
         if not price_label_re.search(line):
             continue
         matches = list(curr_re.finditer(line))

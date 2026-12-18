@@ -26,7 +26,7 @@ def test_proportional_price_recalculation():
     assert targets.get("₹198.00") == "₹396.00"
     assert targets.get("₹200.00") == "₹400.00"
     assert targets.get("₹20.00") == "₹40.00"
-    assert targets.get("₹18.00") == "₹36.00"
+    assert "₹18.00" not in targets  # GST/tax must NOT be auto-modified
 
 
 def test_compare_pdfs(tmp_path: Path):
@@ -230,3 +230,35 @@ def test_subset_font_edit_renders_valid_glyphs_not_tofu(tmp_path: Path):
     txt = d_out[0].get_text()
     d_out.close()
     assert "8.72 kilometres, 35 minutes" in txt
+
+
+def test_repeated_sequential_pdf_edits_keep_valid_glyphs(tmp_path: Path):
+    from app.models import EditOperation
+    from app.services.pdf_editor import apply_pdf_operations
+
+    p0 = tmp_path / "v0.pdf"
+    p1 = tmp_path / "v1.pdf"
+    p2 = tmp_path / "v2.pdf"
+    p3 = tmp_path / "v3.pdf"
+    d = fitz.open()
+    pg = d.new_page()
+    pg.insert_font(fontname="F0", fontfile="fonts/Roboto-Regular.ttf")
+    pg.insert_text((40, 60), "8.72 kilometres, 20 minutes", fontname="F0", fontsize=10.5)
+    pg.insert_text((40, 90), "12/17/26 12:58 PM", fontname="F0", fontsize=10.5)
+    pg.insert_text((40, 120), "The total of ₹804.13 has a GST of ₹69.14 included.", fontname="F0", fontsize=10.5)
+    d.subset_fonts()
+    d.save(str(p0), garbage=4, deflate=True)
+    d.close()
+
+    apply_pdf_operations(p0, p1, [EditOperation(op="replace", target="8.72 kilometres, 20 minutes", replacement="8.72 kilometres, 35 minutes")])
+    apply_pdf_operations(p1, p2, [EditOperation(op="replace", target="₹804.13", replacement="₹1204.13")])
+    apply_pdf_operations(p2, p3, [EditOperation(op="replace", target="12:58 PM", replacement="01:12 PM")])
+
+    d3 = fitz.open(str(p3))
+    txt = d3[0].get_text()
+    d3.close()
+    assert "\x00" not in txt
+    assert "8.72 kilometres, 35 minutes" in txt
+    assert "01:12 PM" in txt
+    assert "₹1204.13" in txt
+    assert "₹69.14" in txt
