@@ -279,16 +279,20 @@ export async function applyAiEdit(params: {
   openaiApiKey?: string;
   model: string;
 }): Promise<EditResponse> {
-  const res = await fetch(`${API_BASE}/api/edit`, {
-    method: "POST",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      doc_id: params.docId,
-      instruction: params.instruction,
-      openai_api_key: params.openaiApiKey || undefined,
-      model: params.model,
-    }),
-  });
+  const res = await fetchWithWakeRetry(
+    `${API_BASE}/api/edit`,
+    {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        doc_id: params.docId,
+        instruction: params.instruction,
+        openai_api_key: params.openaiApiKey || undefined,
+        model: params.model,
+      }),
+    },
+    2
+  );
   return parseJsonOrThrow<EditResponse>(res);
 }
 
@@ -303,39 +307,55 @@ export async function applyDirectOperations(params: {
   }[];
   summaryLabel?: string;
 }): Promise<EditResponse> {
-  const res = await fetch(`${API_BASE}/api/edit`, {
-    method: "POST",
-    headers: authHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({
-      doc_id: params.docId,
-      instruction: params.summaryLabel || "Direct batch modification",
-      operations: params.operations,
-    }),
-  });
+  const res = await fetchWithWakeRetry(
+    `${API_BASE}/api/edit`,
+    {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        doc_id: params.docId,
+        instruction: params.summaryLabel || "Direct batch modification",
+        operations: params.operations,
+      }),
+    },
+    2
+  );
   return parseJsonOrThrow<EditResponse>(res);
 }
 
 export async function resetDocument(docId: string): Promise<DocumentSession> {
-  const res = await fetch(`${API_BASE}/api/reset/${docId}`, {
-    method: "POST",
-    headers: authHeaders(),
-  });
+  const res = await fetchWithWakeRetry(
+    `${API_BASE}/api/reset/${docId}`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+    2
+  );
   return parseJsonOrThrow<DocumentSession>(res);
 }
 
 export async function undoDocument(docId: string): Promise<DocumentSession> {
-  const res = await fetch(`${API_BASE}/api/undo/${docId}`, {
-    method: "POST",
-    headers: authHeaders(),
-  });
+  const res = await fetchWithWakeRetry(
+    `${API_BASE}/api/undo/${docId}`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+    2
+  );
   return parseJsonOrThrow<DocumentSession>(res);
 }
 
 export async function redoDocument(docId: string): Promise<DocumentSession> {
-  const res = await fetch(`${API_BASE}/api/redo/${docId}`, {
-    method: "POST",
-    headers: authHeaders(),
-  });
+  const res = await fetchWithWakeRetry(
+    `${API_BASE}/api/redo/${docId}`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+    2
+  );
   return parseJsonOrThrow<DocumentSession>(res);
 }
 

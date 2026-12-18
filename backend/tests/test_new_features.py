@@ -205,3 +205,28 @@ def test_multiline_uber_receipt_proportional_pdf_edit(tmp_path: Path):
     body = ed.json()
     assert any(c["replacement"] == "₹1204.13" and c["locations"] >= 1 for c in body["changes"])
     assert any(c["replacement"] == "₹1054.39" and c["locations"] >= 1 for c in body["changes"])
+
+
+def test_subset_font_edit_renders_valid_glyphs_not_tofu(tmp_path: Path):
+    from app.models import EditOperation
+    from app.services.pdf_editor import apply_pdf_operations
+
+    in_pdf = tmp_path / "subset_in.pdf"
+    out_pdf = tmp_path / "subset_out.pdf"
+    d = fitz.open()
+    pg = d.new_page()
+    pg.insert_font(fontname="F0", fontfile="fonts/PlusJakartaSans-Regular.ttf")
+    pg.insert_text((40, 72), "8.72 kilometres, 20 minutes", fontname="F0", fontsize=10.5)
+    d.subset_fonts()
+    d.save(str(in_pdf), garbage=4, deflate=True)
+    d.close()
+
+    apply_pdf_operations(
+        in_pdf,
+        out_pdf,
+        [EditOperation(op="replace", target="8.72 kilometres, 20 minutes", replacement="8.72 kilometres, 35 minutes")],
+    )
+    d_out = fitz.open(str(out_pdf))
+    txt = d_out[0].get_text()
+    d_out.close()
+    assert "8.72 kilometres, 35 minutes" in txt

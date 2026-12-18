@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -9,6 +10,9 @@ import pymupdf as fitz  # PyMuPDF
 
 from app.models import AppliedChange, EditOperation
 from app.services.font_manager import resolve_best_font
+
+# Bounded in-memory cache of embedded-image OCR results keyed by image md5
+_GLOBAL_OCR_CACHE: dict[str, tuple[tuple[int, int], list[dict[str, Any]]]] = {}
 
 WINDOWS_FONT_DIR = Path(r"C:\Windows\Fonts")
 
@@ -221,9 +225,18 @@ def extract_pdf_structure(pdf_path: str | Path) -> dict[str, Any]:
                         if xref not in ocr_cache:
                             raw = doc.extract_image(xref)
                             if raw and raw.get("image"):
-                                ocr_cache[xref] = extract_ocr_lines_from_bytes(
-                                    raw["image"], td_path, tag=f"struct_{xref}"
-                                )
+                                img_bytes = raw["image"]
+                                img_hash = hashlib.md5(img_bytes).hexdigest()
+                                if img_hash in _GLOBAL_OCR_CACHE:
+                                    ocr_cache[xref] = _GLOBAL_OCR_CACHE[img_hash]
+                                else:
+                                    res_ocr = extract_ocr_lines_from_bytes(
+                                        img_bytes, td_path, tag=f"struct_{xref}"
+                                    )
+                                    if len(_GLOBAL_OCR_CACHE) > 64:
+                                        _GLOBAL_OCR_CACHE.clear()
+                                    _GLOBAL_OCR_CACHE[img_hash] = res_ocr
+                                    ocr_cache[xref] = res_ocr
                             else:
                                 ocr_cache[xref] = ((iw, ih), [])
                         img_dims, ocr_lines = ocr_cache[xref]
@@ -408,7 +421,7 @@ def _resolve_task_font(raw_font: str, flags: int) -> tuple[str, str | None, fitz
 
 
 def _extract_doc_embedded_fonts(doc: fitz.Document) -> dict[str, list[tuple[bytes, fitz.Font]]]:
-    """Extract all embedded font subset buffers across every page, keyed by clean font name."""
+    """Extract only full (non-subsetted) embedded fonts; subsetted fonts have stripped cmaps and corrupt glyphs if re-embedded."""
     out: dict[str, list[tuple[bytes, fitz.Font]]] = {}
     seen_xrefs: set[int] = set()
     for pg in doc:
@@ -418,14 +431,19 @@ def _extract_doc_embedded_fonts(doc: fitz.Document) -> dict[str, list[tuple[byte
                 continue
             seen_xrefs.add(xref)
             raw_name = finfo[3] or ""
+            # Subsetted fonts (e.g. ABCDEF+UberMoveText-Regular) have stripped/remapped cmaps;
+            # re-embedding them via insert_font(fontbuffer=...) produces '=' / tofu glyphs.
+            if "+" in raw_name:
+                continue
             clean = _clean_font_name(raw_name)
             if not clean:
                 continue
             try:
                 _, ext, _, buf = doc.extract_font(xref)
-                if buf and ext in ("ttf", "otf", "cff", "pfa", "pfb"):
+                if buf and ext in ("ttf", "otf"):
                     fobj = fitz.Font(fontbuffer=buf)
-                    out.setdefault(clean, []).append((buf, fobj))
+                    if all(fobj.has_glyph(ord(ch)) for ch in "0123456789ae"):
+                        out.setdefault(clean, []).append((buf, fobj))
             except Exception:
                 continue
     return out
@@ -912,7 +930,7 @@ def apply_pdf_operations(
             doc.del_xml_metadata()
     except Exception:
         pass
-    doc.save(str(output_path), garbage=4, deflate=True, clean=True)
+    doc.save(str(output_path), garbage=4, deflate=True)
     doc.close()
     return changes
 

@@ -14,7 +14,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: WEB_CONCURRENCY
-        value: "2"
+        value: "1"
       - key: MAX_UPLOAD_MB
         value: "35"
       - key: RATE_LIMIT_ENABLED
