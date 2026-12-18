@@ -267,3 +267,36 @@ def test_repeated_sequential_pdf_edits_keep_valid_glyphs(tmp_path: Path):
     assert "01:12 PM" in txt
     assert "₹1204.13" in txt
     assert "₹69.14" in txt
+
+
+def test_pdf_preserves_stream_reading_order_after_edits(tmp_path: Path):
+    from app.models import EditOperation
+    from app.services.pdf_editor import apply_pdf_operations
+
+    p0 = tmp_path / "orig.pdf"
+    p1 = tmp_path / "edited.pdf"
+    d = fitz.open()
+    pg = d.new_page()
+    pg.insert_font(fontname="F0", fontfile="fonts/Roboto-Regular.ttf")
+    pg.insert_text((40, 100), "Total", fontname="F0", fontsize=14)
+    pg.insert_text((420, 100), "₹804.13", fontname="F0", fontsize=14)
+    pg.insert_text((40, 140), "Trip charge", fontname="F0", fontsize=11)
+    pg.insert_text((420, 140), "₹704.13", fontname="F0", fontsize=11)
+    pg.insert_text((40, 180), "Payments", fontname="F0", fontsize=11)
+    pg.insert_text((420, 180), "₹804.13", fontname="F0", fontsize=11)
+    d.subset_fonts()
+    d.save(str(p0))
+    d.close()
+
+    apply_pdf_operations(
+        p0,
+        p1,
+        [
+            EditOperation(op="replace", target="₹804.13", replacement="₹1204.13"),
+            EditOperation(op="replace", target="₹704.13", replacement="₹1054.39"),
+        ],
+    )
+    d1 = fitz.open(str(p1))
+    stream_lines = [ln.strip() for ln in d1[0].get_text().splitlines() if ln.strip()]
+    d1.close()
+    assert stream_lines == ["Total", "₹1204.13", "Trip charge", "₹1054.39", "Payments", "₹1204.13"]

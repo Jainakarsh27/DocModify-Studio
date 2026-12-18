@@ -449,6 +449,67 @@ def _extract_doc_embedded_fonts(doc: fitz.Document) -> dict[str, list[tuple[byte
     return out
 
 
+def _split_top_level_q_blocks(stream_bytes: bytes) -> list[bytes]:
+    """Split a normalized PDF content stream at top-level q/Q boundaries."""
+    text = stream_bytes.decode("latin1")
+    tokens = re.findall(
+        r"\s+|\[[^\]]*\]|\([^\)]*\)|<[^>]*>|/[A-Za-z0-9_.#+\-]+|[^\s\[\]\(\)<>\/]+",
+        text,
+    )
+    chunks: list[bytes] = []
+    cur: list[str] = []
+    depth = 0
+    for tok in tokens:
+        s = tok.strip()
+        if s == "q" and depth == 0:
+            if cur and "".join(cur).strip():
+                chunks.append("".join(cur).encode("latin1"))
+                cur = []
+        cur.append(tok)
+        if s == "q":
+            depth += 1
+        elif s == "Q":
+            depth = max(0, depth - 1)
+            if depth == 0:
+                chunks.append("".join(cur).encode("latin1"))
+                cur = []
+    if cur and "".join(cur).strip():
+        chunks.append("".join(cur).encode("latin1"))
+    return chunks
+
+
+def _extract_chunk_visual_yx(chunk_bytes: bytes, page_height: float) -> tuple[float, float] | None:
+    """Extract visual (y_top, x_left) of a BT..ET text chunk for reading-order placement."""
+    if b"BT" not in chunk_bytes or b"ET" not in chunk_bytes:
+        return None
+    s = chunk_bytes.decode("latin1")
+    ctm = fitz.Matrix(1, 0, 0, 1, 0, 0)
+    m_cm = re.search(
+        r"([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+cm\b",
+        s,
+    )
+    if m_cm:
+        ctm = fitz.Matrix(*[float(v) for v in m_cm.groups()])
+
+    bt_idx = s.find("BT")
+    bt_sub = s[bt_idx:]
+    m_tm = re.search(
+        r"([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+Tm\b",
+        bt_sub,
+    )
+    if m_tm:
+        px, py = float(m_tm.group(5)), float(m_tm.group(6))
+    else:
+        m_td = re.search(r"([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+T[dD]\b", bt_sub)
+        if not m_td:
+            return None
+        px, py = float(m_td.group(1)), float(m_td.group(2))
+
+    pt = fitz.Point(px, py) * ctm
+    # In PDF user space (bottom-up), visual y_top = page_height - pt.y
+    return (page_height - pt.y, pt.x)
+
+
 def _resolve_font_for_text(
     embedded_fonts: dict[str, list[tuple[bytes, fitz.Font]]],
     raw_font: str,
@@ -697,7 +758,9 @@ def apply_pdf_operations(
                             raw_rect |= tc["bbox"]
                         redact_rect = fitz.Rect(raw_rect.x0 - 0.4, raw_rect.y0 - 0.4, raw_rect.x1 + 0.5, raw_rect.y1 + 0.4)
                         bg_rgb = _sample_background_rgb(page, redact_rect)
-                        page.add_redact_annot(redact_rect, fill=bg_rgb)
+                        # On pure white background, fill=None avoids appending redundant white rectangles
+                        is_white_bg = bg_rgb[0] > 0.97 and bg_rgb[1] > 0.97 and bg_rgb[2] > 0.97
+                        page.add_redact_annot(redact_rect, fill=None if is_white_bg else bg_rgb)
 
                         if new_text:
                             orig_pt = target_chars[0]["origin"]
@@ -752,7 +815,8 @@ def apply_pdf_operations(
                             full_rect |= tc["bbox"]
                         full_rect = fitz.Rect(full_rect.x0 - 0.4, full_rect.y0 - 0.4, full_rect.x1 + 0.5, full_rect.y1 + 0.4)
                         bg_rgb = _sample_background_rgb(page, full_rect)
-                        page.add_redact_annot(full_rect, fill=bg_rgb)
+                        is_white_bg = bg_rgb[0] > 0.97 and bg_rgb[1] > 0.97 and bg_rgb[2] > 0.97
+                        page.add_redact_annot(full_rect, fill=None if is_white_bg else bg_rgb)
 
                         # Compute total width shift first so we never collide into a separate right column
                         probe_delta = 0.0
@@ -824,6 +888,7 @@ def apply_pdf_operations(
             existing_res_names: set[str] = {str(f[4]) for f in page.get_fonts(full=True) if len(f) > 4 and f[4]}
             font_remap: dict[tuple[str, str | None, bool], str] = {}
             registered_buf_keys: set[str] = set()
+            inserted_items: list[tuple[float, float, bytes]] = []
             for task in draw_tasks:
                 fb = task.get("font_buffer")
                 ff = task.get("font_file")
@@ -852,7 +917,85 @@ def apply_pdf_operations(
                 if ff and fb is None:
                     kwargs["fontfile"] = ff
 
+                pre_xrefs = list(page.get_contents())
                 page.insert_text(task["origin"], task["text"], **kwargs)
+                post_xrefs = list(page.get_contents())
+                new_xrefs = [x for x in post_xrefs if x not in pre_xrefs]
+                if new_xrefs:
+                    stream_bytes = b"\n".join(doc.xref_stream(x) for x in new_xrefs)
+                    inserted_items.append((float(task["origin"].y), float(task["origin"].x), stream_bytes))
+
+            # Splice newly inserted text blocks back into exact top-to-bottom, left-to-right reading order
+            # while keeping all existing non-text graphics/banners in their exact original order.
+            if inserted_items:
+                try:
+                    all_xrefs = list(page.get_contents())
+                    base_xref_count = len(all_xrefs) - len(inserted_items)
+                    if base_xref_count >= 1:
+                        base_xrefs = all_xrefs[:base_xref_count]
+                        extra_xrefs = all_xrefs[base_xref_count:]
+                        # Separate any trailing redaction-fill stream created by apply_redactions
+                        raw_main_stream = doc.xref_stream(base_xrefs[0])
+                        chunks = _split_top_level_q_blocks(raw_main_stream)
+                        # If apply_redactions appended extra base_xrefs, include their chunks in order
+                        if len(base_xrefs) > 1:
+                            tail_bytes = b"\n".join(doc.xref_stream(x) for x in base_xrefs[1:])
+                            # Extract each redaction rect chunk and match its visual y so it draws BEFORE new text at that y
+                            tail_chunks = _split_top_level_q_blocks(tail_bytes)
+                        else:
+                            tail_chunks = []
+
+                        bt_indices = [
+                            (i_c, _extract_chunk_visual_yx(c, float(page.rect.height)))
+                            for i_c, c in enumerate(chunks)
+                        ]
+                        bt_valid = [(i_c, yx) for i_c, yx in bt_indices if yx is not None]
+
+                        if len(bt_valid) >= 1:
+                            page_h = float(page.rect.height)
+                            # Keep tail redaction fills right before the first BT block at/below their y
+                            combined: list[bytes] = list(chunks)
+                            # Build list of (y, x, bytes_to_insert) sorted in reading order
+                            pending_splices: list[tuple[float, float, int, bytes]] = []
+                            for t_idx, tc in enumerate(tail_chunks):
+                                s_tc = tc.decode("latin1")
+                                m_re = re.search(r"([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+re\b", s_tc)
+                                if m_re:
+                                    ry = float(m_re.group(2)) + float(m_re.group(4))
+                                    rx = float(m_re.group(1))
+                                    pending_splices.append((page_h - ry, rx, 0, tc))
+                                else:
+                                    combined.append(tc)
+                            for i_idx, (iy, ix, ibytes) in enumerate(inserted_items):
+                                pending_splices.append((iy, ix, 1 + i_idx, ibytes))
+
+                            pending_splices.sort(key=lambda p: (round(p[0] / 3.0) * 3.0, p[1], p[2]))
+
+                            # Insert each pending splice at its reading-order slot without moving existing chunks
+                            out_chunks: list[bytes] = []
+                            p_ptr = 0
+                            for ch in combined:
+                                cyx = _extract_chunk_visual_yx(ch, page_h)
+                                if cyx is not None:
+                                    cy, cx = cyx
+                                    while p_ptr < len(pending_splices):
+                                        py, px, _, pbytes = pending_splices[p_ptr]
+                                        if py < cy - 2.5 or (abs(py - cy) <= 2.5 and px <= cx):
+                                            out_chunks.append(pbytes.strip())
+                                            p_ptr += 1
+                                        else:
+                                            break
+                                out_chunks.append(ch.strip())
+                            while p_ptr < len(pending_splices):
+                                out_chunks.append(pending_splices[p_ptr][3].strip())
+                                p_ptr += 1
+
+                            merged_stream = b"\n".join(c for c in out_chunks if c) + b"\n"
+                            doc.update_stream(base_xrefs[0], merged_stream)
+                            for x_clear in base_xrefs[1:] + extra_xrefs:
+                                doc.update_stream(x_clear, b"")
+                except Exception:
+                    pass
 
         unique_styles = ", ".join(dict.fromkeys(style_notes))
         results_by_idx[op_idx] = AppliedChange(

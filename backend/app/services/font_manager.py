@@ -65,7 +65,7 @@ WINDOWS_TTF_MAP: dict[tuple[str, WeightBucket, bool], list[str]] = {
 BRAND_METRIC_ALIASES: dict[str, list[str]] = {
     "amazonember": ["OpenSans", "Lato", "IBMPlexSans", "Inter"],
     "ember": ["OpenSans", "Lato", "IBMPlexSans", "Inter"],
-    "ubermove": ["PlusJakartaSans", "Inter", "DMSans", "NotoSans"],
+    "ubermove": ["DMSans", "Inter", "PlusJakartaSans", "NotoSans"],
     "okra": ["Nunito", "PlusJakartaSans", "Inter", "NotoSans"],
     "zomato": ["Nunito", "PlusJakartaSans", "Inter", "NotoSans"],
     "zepto": ["DMSans", "PlusJakartaSans", "WorkSans", "Inter"],
@@ -302,8 +302,8 @@ def resolve_best_font(
     elif is_serif:
         fallback_families = ["Tinos", "NotoSerif", "Caladea", "Merriweather", "Lora"]
     elif any(h in clean_norm for h in NEO_GROTESQUE_HINTS):
-        # Neo-grotesque sans (UberMove, Circular, etc.): PlusJakartaSans/Inter/NotoSans preserve Medium/Bold weights & ₹
-        fallback_families = ["PlusJakartaSans", "Inter", "NotoSans", "DMSans", "Poppins", "Montserrat", "Mukta"]
+        # Neo-grotesque sans (UberMove, Circular, etc.): DMSans/Inter/PlusJakartaSans match compact digit kerning & ₹
+        fallback_families = ["DMSans", "Inter", "PlusJakartaSans", "NotoSans", "Poppins", "Montserrat", "Mukta"]
     else:
         fallback_families = ["Inter", "NotoSans", "Roboto", "OpenSans", "Arimo", "Mukta", "PlusJakartaSans"]
 

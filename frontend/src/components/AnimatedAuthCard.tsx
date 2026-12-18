@@ -721,6 +721,7 @@ export default function AnimatedAuthCard({
   // Entrance sequence: walkin -> crouch -> leap -> land -> lean
   useEffect(() => {
     setPhase("walkin");
+    setEmote("auto");
     const t0 = setTimeout(() => setPhase("crouch"), 650);
     const t1 = setTimeout(() => setPhase("leap"), 1020);
     const t2 = setTimeout(() => setPhase("land"), 1480);
@@ -732,6 +733,17 @@ export default function AnimatedAuthCard({
       clearTimeout(t3);
     };
   }, [mode]);
+
+  // Automatic sequential animation cycle (lean -> dance -> walk -> wave -> celebrate -> ...)
+  // with no visible text buttons; pauses immediately during Password privacy mode.
+  useEffect(() => {
+    if (phase !== "lean" || focusField === "password") return;
+    const sequence: EmoteMode[] = ["auto", "dance", "walk", "wave", "celebrate"];
+    const id = setInterval(() => {
+      setEmote((prev) => sequence[(sequence.indexOf(prev) + 1) % sequence.length]);
+    }, 3200);
+    return () => clearInterval(id);
+  }, [phase, focusField]);
 
   useEffect(() => {
     if (user) {
@@ -847,7 +859,7 @@ export default function AnimatedAuthCard({
       className="flex-1 min-h-[calc(100vh-64px)] flex flex-col items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-[#dc6b29] via-[#d26322] to-[#be5217]"
     >
       <div className="w-full max-w-[700px] flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-5">
-        {/* Left-Side Animated 3D-Styled Character + Interactive Emote Bar */}
+        {/* Left-Side Animated 3D-Styled Character (auto-cycles animations with no visible text buttons) */}
         <div className="order-2 sm:order-1 flex flex-col items-center -mt-3 sm:mt-4">
           <AnimatedVismeCharacter
             phase={phase}
@@ -859,30 +871,6 @@ export default function AnimatedAuthCard({
             hasError={Boolean(error)}
             onCharacterClick={cycleEmote}
           />
-          <div className="mt-1 flex flex-wrap items-center justify-center gap-1 rounded-full bg-black/20 border border-white/15 px-2 py-1 backdrop-blur-xs">
-            {(
-              [
-                { id: "auto", label: "Chill" },
-                { id: "walk", label: "Walk" },
-                { id: "dance", label: "Dance" },
-                { id: "wave", label: "Wave" },
-                { id: "celebrate", label: "Jump" },
-              ] as { id: EmoteMode; label: string }[]
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setEmote(item.id)}
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                  emote === item.id
-                    ? "bg-black text-white shadow-xs"
-                    : "text-white/80 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Center-Right Clean Burnt-Orange Stage Form */}
