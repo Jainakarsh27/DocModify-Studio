@@ -103,74 +103,99 @@ function AnimatedVismeCharacter({
       ? { x: 56, y: 0, scale: 1 }
       : { x: 10, y: 0, scale: 1 };
 
-  // Left & Right arm poses across phases
-  const leftArmAnim =
-    phase === "crouch"
-      ? { rotate: 24, x: 2, y: 8 }
-      : phase === "leap"
-      ? { rotate: 68, x: -8, y: -12 }
-      : phase === "land"
-      ? { rotate: 18, x: -2, y: 2 }
-      : phase === "walkoff"
-      ? { rotate: -14, x: 2, y: 4 }
-      : isCoveringEyes
-      ? { rotate: -135, x: 20, y: -38 }
-      : isPeeking
-      ? { rotate: -135, x: 20, y: -38 }
-      : { rotate: -48, x: 14, y: -4 }; // cool crossed-arms lean
+  // Hierarchical skeletal joint angles (in degrees) — 0° points straight down from each joint,
+  // so every shoulder, elbow, hip, and knee stays 100% connected at (0,0) in local coords!
+  let lArmUpper = 10;
+  let lArmFore = -8;
+  let rArmUpper = -10;
+  let rArmFore = 8;
 
-  const rightArmAnim =
-    phase === "crouch"
-      ? { rotate: -28, x: -2, y: 10 }
-      : phase === "leap"
-      ? { rotate: -68, x: 8, y: -12 }
-      : phase === "land"
-      ? { rotate: -18, x: 2, y: 2 }
-      : phase === "walkoff"
-      ? { rotate: 16, x: -2, y: 4 }
-      : isCoveringEyes
-      ? { rotate: 135, x: -18, y: -38 }
-      : isPeeking
-      ? { rotate: 42, x: -6, y: -10 }
-      : { rotate: 48, x: -14, y: -4 }; // cool crossed-arms lean
+  let lHip = 4;
+  let lKnee = 0;
+  let rHip = -4;
+  let rKnee = 0;
 
-  // Left & Right leg poses (crouch -> leap -> wide land -> cool crossed-leg lean -> walkoff)
-  const leftLegAnim =
-    phase === "crouch"
-      ? { rotate: 22, x: -6, y: -6 }
-      : phase === "leap"
-      ? { rotate: 26, x: -8, y: -6 }
-      : phase === "land"
-      ? { rotate: 18, x: -6, y: 0 }
-      : phase === "walkoff"
-      ? { rotate: [14, -14, 14], x: 0, y: 0 }
-      : { rotate: -6, x: 4, y: 0 };
+  if (phase === "crouch") {
+    lArmUpper = 22;
+    lArmFore = -16;
+    rArmUpper = -28;
+    rArmFore = 22;
+    lHip = 26;
+    lKnee = -42;
+    rHip = -26;
+    rKnee = 42;
+  } else if (phase === "leap") {
+    lArmUpper = 72;
+    lArmFore = 12;
+    rArmUpper = -72;
+    rArmFore = -12;
+    lHip = 24;
+    lKnee = -10;
+    rHip = -24;
+    rKnee = 10;
+  } else if (phase === "land") {
+    lArmUpper = 20;
+    lArmFore = -8;
+    rArmUpper = -20;
+    rArmFore = 8;
+    lHip = 16;
+    lKnee = -6;
+    rHip = -16;
+    rKnee = 6;
+  } else if (phase === "walkoff") {
+    lArmUpper = -16;
+    lArmFore = -12;
+    rArmUpper = 14;
+    rArmFore = 8;
+    lHip = 14;
+    lKnee = -8;
+    rHip = -14;
+    rKnee = 12;
+  } else if (isCoveringEyes) {
+    // Raise both arms to cover eyes cleanly
+    lArmUpper = 136;
+    lArmFore = -120;
+    rArmUpper = -136;
+    rArmFore = 120;
+    lHip = 2;
+    lKnee = 0;
+    rHip = -14;
+    rKnee = 26;
+  } else if (isPeeking) {
+    lArmUpper = 136;
+    lArmFore = -120;
+    rArmUpper = -26;
+    rArmFore = 35;
+    lHip = 2;
+    lKnee = 0;
+    rHip = -14;
+    rKnee = 26;
+  } else {
+    // Cool crossed-arms, crossed-ankle lean stance
+    lArmUpper = -24;
+    lArmFore = -86;
+    rArmUpper = 24;
+    rArmFore = 86;
+    lHip = 3;
+    lKnee = -2;
+    rHip = 16; // crosses cleanly in front of left leg
+    rKnee = -26;
+  }
 
-  const rightLegAnim =
-    phase === "crouch"
-      ? { rotate: -22, x: 6, y: -6 }
-      : phase === "leap"
-      ? { rotate: -26, x: 8, y: -6 }
-      : phase === "land"
-      ? { rotate: -18, x: 6, y: 0 }
-      : phase === "walkoff"
-      ? { rotate: [-14, 14, -14], x: 0, y: 0 }
-      : { rotate: 14, x: -12, y: 2 }; // crossed-ankle cool lean
-
-  // Briefcase motion (drops on crouch/leap, rests on floor during form entry, picked up on walkoff)
+  // Briefcase motion (drops on crouch/leap, rests on floor, picked up on walkoff)
   const briefcaseAnim =
     phase === "crouch"
-      ? { x: 64, y: -6, opacity: 1, scale: 1 }
+      ? { x: 132, y: 234, opacity: 1, scale: 1 }
       : phase === "leap"
-      ? { x: 112, y: 12, opacity: 1, scale: 0.95 }
+      ? { x: 144, y: 244, opacity: 1, scale: 0.95 }
       : phase === "land"
-      ? { x: 112, y: 14, opacity: 0.85, scale: 0.92 }
+      ? { x: 144, y: 244, opacity: 0.85, scale: 0.92 }
       : phase === "walkoff"
-      ? { x: 30, y: -32, opacity: 1, scale: 1 }
-      : { x: 112, y: 14, opacity: 0, scale: 0.85 };
+      ? { x: 136, y: 170, opacity: 1, scale: 1 }
+      : { x: 144, y: 244, opacity: 0, scale: 0.85 };
 
   return (
-    <div className="relative w-[170px] sm:w-[190px] h-[270px] sm:h-[300px] shrink-0 select-none pointer-events-none flex items-end justify-center">
+    <div className="relative w-[180px] sm:w-[200px] h-[275px] sm:h-[300px] shrink-0 select-none pointer-events-none flex items-end justify-center">
       <svg viewBox="0 0 210 290" className="w-full h-full overflow-visible">
         <defs>
           <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
@@ -178,8 +203,8 @@ function AnimatedVismeCharacter({
             <stop offset="100%" stopColor="rgba(68, 22, 4, 0)" />
           </radialGradient>
           <linearGradient id="blazerGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#d4d7dd" />
-            <stop offset="55%" stopColor="#b0b5be" />
+            <stop offset="0%" stopColor="#d8dce2" />
+            <stop offset="55%" stopColor="#b4bac4" />
             <stop offset="100%" stopColor="#8d939e" />
           </linearGradient>
           <linearGradient id="pantsGrad" x1="0" y1="0" x2="1" y2="0">
@@ -205,36 +230,33 @@ function AnimatedVismeCharacter({
         {/* Ground Shadow */}
         <motion.ellipse
           cx="92"
-          cy="274"
-          rx={phase === "leap" ? 30 : 44}
-          ry="8"
+          cy="272"
+          rx={phase === "leap" ? 28 : 42}
+          ry="7.5"
           fill="url(#floorShadow)"
           animate={{ x: stageTransform.x }}
           transition={{ type: "spring", stiffness: 160, damping: 18 }}
         />
 
-        {/* Briefcase (brown leather with brass clasp) */}
+        {/* Briefcase */}
         <motion.g
           animate={briefcaseAnim}
           transition={{ type: "spring", stiffness: 170, damping: 18 }}
         >
-          <ellipse cx="18" cy="264" rx="18" ry="4" fill="rgba(60, 18, 4, 0.3)" />
-          {/* Handle */}
+          <ellipse cx="18" cy="28" rx="18" ry="4" fill="rgba(60, 18, 4, 0.25)" />
           <path
-            d="M11 236 C11 229, 25 229, 25 236"
+            d="M11 0 C11 -7, 25 -7, 25 0"
             fill="none"
             stroke="#3d1d0c"
             strokeWidth="3.2"
             strokeLinecap="round"
           />
-          {/* Body */}
-          <rect x="0" y="236" width="36" height="26" rx="4" fill="url(#caseGrad)" />
-          <path d="M0 245 Q18 249 36 245" stroke="#361808" strokeWidth="1.5" fill="none" />
-          {/* Brass Clasp */}
-          <rect x="15.5" y="244" width="5" height="4" rx="1" fill="#f3c669" />
+          <rect x="0" y="0" width="36" height="26" rx="4" fill="url(#caseGrad)" />
+          <path d="M0 9 Q18 13 36 9" stroke="#361808" strokeWidth="1.5" fill="none" />
+          <rect x="15.5" y="8" width="5" height="4" rx="1" fill="#f3c669" />
         </motion.g>
 
-        {/* Articulated Character */}
+        {/* Articulated Character Root */}
         <motion.g
           animate={{
             x: stageTransform.x,
@@ -244,100 +266,138 @@ function AnimatedVismeCharacter({
           }}
           transition={
             phase === "walkoff"
-              ? { duration: 0.7, ease: "easeInOut" }
+              ? { duration: 0.65, ease: "easeInOut" }
               : { type: "spring", stiffness: 150, damping: 16 }
           }
-          style={{ originX: "92px", originY: "250px" }}
+          style={{ transformOrigin: "92px 240px" }}
         >
-          {/* Left Leg */}
-          <motion.g
-            animate={leftLegAnim}
-            transition={
-              phase === "walkoff"
-                ? { duration: 0.35, repeat: Infinity }
-                : { type: "spring", stiffness: 170, damping: 17 }
-            }
-            style={{ originX: "78px", originY: "172px" }}
-          >
-            <path
-              d="M68 170 L62 222 L58 260 L74 260 L82 222 L88 172 Z"
-              fill="url(#pantsGrad)"
-            />
-            {/* White Sneaker */}
-            <path
-              d="M55 258 C53 266, 75 268, 78 262 L76 257 Z"
-              fill="#f8fafc"
-            />
-            <path d="M55 264 L77 264" stroke="#cbd5e1" strokeWidth="2" />
-          </motion.g>
+          {/* LEFT LEG anchored at hip (79, 170) */}
+          <g transform="translate(79, 170)">
+            <motion.g
+              animate={{ rotate: phase === "walkoff" ? [14, -14, 14] : lHip }}
+              transition={
+                phase === "walkoff"
+                  ? { duration: 0.35, repeat: Infinity }
+                  : { type: "spring", stiffness: 170, damping: 17 }
+              }
+              style={{ transformOrigin: "0px 0px" }}
+            >
+              {/* Thigh */}
+              <rect x="-8" y="-4" width="16" height="48" rx="8" fill="url(#pantsGrad)" />
+              {/* Knee joint at (0, 42) */}
+              <g transform="translate(0, 42)">
+                <motion.g
+                  animate={{ rotate: lKnee }}
+                  transition={{ type: "spring", stiffness: 170, damping: 17 }}
+                  style={{ transformOrigin: "0px 0px" }}
+                >
+                  <rect x="-7.5" y="-4" width="15" height="48" rx="7" fill="url(#pantsGrad)" />
+                  {/* White Sneaker */}
+                  <path d="M-11 41 C-13 49, 10 50, 12 44 L9 39 Z" fill="#f8fafc" />
+                  <path d="M-11 46 L11 46" stroke="#cbd5e1" strokeWidth="1.8" />
+                </motion.g>
+              </g>
+            </motion.g>
+          </g>
 
-          {/* Right Leg */}
-          <motion.g
-            animate={rightLegAnim}
-            transition={
-              phase === "walkoff"
-                ? { duration: 0.35, repeat: Infinity }
-                : { type: "spring", stiffness: 170, damping: 17 }
-            }
-            style={{ originX: "102px", originY: "172px" }}
-          >
-            <path
-              d="M92 172 L98 222 L104 260 L120 260 L116 222 L110 170 Z"
-              fill="url(#pantsGrad)"
-            />
-            {/* White Sneaker */}
-            <path
-              d="M102 257 L102 262 C104 268, 126 266, 124 258 Z"
-              fill="#ffffff"
-            />
-            <path d="M103 264 L123 264" stroke="#cbd5e1" strokeWidth="2" />
-          </motion.g>
+          {/* RIGHT LEG anchored at hip (103, 170) */}
+          <g transform="translate(103, 170)">
+            <motion.g
+              animate={{ rotate: phase === "walkoff" ? [-14, 14, -14] : rHip }}
+              transition={
+                phase === "walkoff"
+                  ? { duration: 0.35, repeat: Infinity }
+                  : { type: "spring", stiffness: 170, damping: 17 }
+              }
+              style={{ transformOrigin: "0px 0px" }}
+            >
+              {/* Thigh */}
+              <rect x="-8" y="-4" width="16" height="48" rx="8" fill="url(#pantsGrad)" />
+              {/* Knee joint at (0, 42) */}
+              <g transform="translate(0, 42)">
+                <motion.g
+                  animate={{ rotate: rKnee }}
+                  transition={{ type: "spring", stiffness: 170, damping: 17 }}
+                  style={{ transformOrigin: "0px 0px" }}
+                >
+                  <rect x="-7.5" y="-4" width="15" height="48" rx="7" fill="url(#pantsGrad)" />
+                  {/* White Sneaker */}
+                  <path d="M-9 39 L-12 44 C-10 50, 13 49, 11 41 Z" fill="#ffffff" />
+                  <path d="M-11 46 L11 46" stroke="#cbd5e1" strokeWidth="1.8" />
+                </motion.g>
+              </g>
+            </motion.g>
+          </g>
 
           {/* Torso: White Shirt + Grey Blazer */}
           <path
-            d="M66 108 C64 98, 118 98, 116 108 L112 176 C112 180, 68 180, 68 176 Z"
+            d="M66 108 C64 98, 118 98, 116 108 L112 175 C112 179, 68 179, 68 175 Z"
             fill="#f1f5f9"
           />
-          {/* Grey Blazer Left & Right Panels */}
           <path
-            d="M64 108 C60 112, 58 145, 62 176 L86 176 L88 112 L78 104 Z"
+            d="M64 108 C59 112, 58 145, 62 175 L86 175 L88 112 L78 104 Z"
             fill="url(#blazerGrad)"
           />
           <path
-            d="M118 108 C122 112, 124 145, 120 176 L96 176 L94 112 L104 104 Z"
+            d="M118 108 C123 112, 124 145, 120 175 L96 175 L94 112 L104 104 Z"
             fill="url(#blazerGrad)"
           />
-          {/* Blazer Lapels */}
           <path d="M78 104 L88 134 L79 136 Z" fill="#9ca3af" />
           <path d="M104 104 L94 134 L103 136 Z" fill="#9ca3af" />
 
-          {/* Left Arm */}
-          <motion.g
-            animate={leftArmAnim}
-            transition={{ type: "spring", stiffness: 180, damping: 18 }}
-            style={{ originX: "65px", originY: "112px" }}
-          >
-            <rect x="50" y="108" width="17" height="54" rx="8.5" fill="url(#blazerGrad)" />
-            <circle cx="58.5" cy="164" r="7.5" fill="url(#skinGrad)" />
-          </motion.g>
+          {/* LEFT ARM anchored at shoulder (64, 112) */}
+          <g transform="translate(64, 112)">
+            <motion.g
+              animate={{ rotate: lArmUpper }}
+              transition={{ type: "spring", stiffness: 180, damping: 18 }}
+              style={{ transformOrigin: "0px 0px" }}
+            >
+              <rect x="-8" y="-5" width="16" height="34" rx="8" fill="url(#blazerGrad)" />
+              {/* Elbow joint at (0, 27) */}
+              <g transform="translate(0, 27)">
+                <motion.g
+                  animate={{ rotate: lArmFore }}
+                  transition={{ type: "spring", stiffness: 180, damping: 18 }}
+                  style={{ transformOrigin: "0px 0px" }}
+                >
+                  <rect x="-7.5" y="-5" width="15" height="30" rx="7.5" fill="url(#blazerGrad)" />
+                  <circle cx="0" cy="26" r="6.5" fill="url(#skinGrad)" />
+                </motion.g>
+              </g>
+            </motion.g>
+          </g>
 
-          {/* Right Arm */}
-          <motion.g
-            animate={rightArmAnim}
-            transition={{ type: "spring", stiffness: 180, damping: 18 }}
-            style={{ originX: "117px", originY: "112px" }}
-          >
-            <rect x="115" y="108" width="17" height="54" rx="8.5" fill="url(#blazerGrad)" />
-            <circle cx="123.5" cy="164" r="7.5" fill="url(#skinGrad)" />
-          </motion.g>
+          {/* RIGHT ARM anchored at shoulder (118, 112) */}
+          <g transform="translate(118, 112)">
+            <motion.g
+              animate={{ rotate: rArmUpper }}
+              transition={{ type: "spring", stiffness: 180, damping: 18 }}
+              style={{ transformOrigin: "0px 0px" }}
+            >
+              <rect x="-8" y="-5" width="16" height="34" rx="8" fill="url(#blazerGrad)" />
+              {/* Elbow joint at (0, 27) */}
+              <g transform="translate(0, 27)">
+                <motion.g
+                  animate={{ rotate: rArmFore }}
+                  transition={{ type: "spring", stiffness: 180, damping: 18 }}
+                  style={{ transformOrigin: "0px 0px" }}
+                >
+                  <rect x="-7.5" y="-5" width="15" height="30" rx="7.5" fill="url(#blazerGrad)" />
+                  <circle cx="0" cy="26" r="6.5" fill="url(#skinGrad)" />
+                </motion.g>
+              </g>
+            </motion.g>
+          </g>
 
-          {/* Neck + Head */}
+          {/* Neck + Head anchored at neck (91, 92) */}
           <rect x="84" y="88" width="14" height="18" rx="6" fill="#e2a884" />
-          <motion.g
-            animate={{ rotate: headRotate }}
-            transition={{ type: "spring", stiffness: 190, damping: 17 }}
-            style={{ originX: "91px", originY: "92px" }}
-          >
+          <g transform="translate(91, 92)">
+            <motion.g
+              animate={{ rotate: headRotate }}
+              transition={{ type: "spring", stiffness: 190, damping: 17 }}
+              style={{ transformOrigin: "0px 0px" }}
+            >
+              <g transform="translate(-91, -92)">
             {/* Ears */}
             <circle cx="67" cy="68" r="5.5" fill="#eab390" />
             <circle cx="115" cy="68" r="5.5" fill="#eab390" />
@@ -426,7 +486,9 @@ function AnimatedVismeCharacter({
             ) : (
               <path d="M86 81 Q91 84.5 96 81" stroke="#8c3b19" strokeWidth="1.8" fill="none" strokeLinecap="round" />
             )}
-          </motion.g>
+              </g>
+            </motion.g>
+          </g>
         </motion.g>
       </svg>
     </div>
