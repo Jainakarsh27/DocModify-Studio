@@ -13,7 +13,6 @@ import {
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -36,277 +35,400 @@ declare global {
 }
 
 type FocusField = "idle" | "name" | "email" | "password";
+type IntroPhase = "crouch" | "leap" | "land" | "lean" | "walkoff";
 
-function AnimatedMascot({
+function AnimatedVismeCharacter({
+  phase,
   focusField,
   showPassword,
   lookProgress,
   mouseOffset,
   hasError,
-  busy,
-  success,
 }: {
+  phase: IntroPhase;
   focusField: FocusField;
   showPassword: boolean;
-  lookProgress: number; // 0..1 while typing name/email
-  mouseOffset: { x: number; y: number }; // -1..1
+  lookProgress: number;
+  mouseOffset: { x: number; y: number };
   hasError: boolean;
-  busy: boolean;
-  success: boolean;
 }) {
   const [blink, setBlink] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => {
       setBlink(true);
-      setTimeout(() => setBlink(false), 140);
-    }, 3600);
+      setTimeout(() => setBlink(false), 130);
+    }, 3400);
     return () => clearInterval(id);
   }, []);
 
-  const handsCovering = focusField === "password" && !showPassword && !success;
-  const peeking = focusField === "password" && showPassword && !success;
+  const isCoveringEyes =
+    phase === "lean" && focusField === "password" && !showPassword;
+  const isPeeking =
+    phase === "lean" && focusField === "password" && showPassword;
 
-  // Eye pupil coordinates inside eye socket
-  let pupilX = mouseOffset.x * 4.5;
-  let pupilY = mouseOffset.y * 2.5;
+  // Pupil tracking inside eyes
+  let pupilX = mouseOffset.x * 2.4;
+  let pupilY = mouseOffset.y * 1.6;
   if (focusField === "email" || focusField === "name") {
-    pupilX = -6 + lookProgress * 12;
-    pupilY = 3.5;
-  } else if (peeking) {
-    pupilX = 2;
-    pupilY = 3;
-  } else if (success) {
-    pupilX = 0;
-    pupilY = -1;
+    pupilX = 1.5 + lookProgress * 2.5;
+    pupilY = 0.8;
+  } else if (isPeeking) {
+    pupilX = 2.6;
+    pupilY = 1.2;
   }
 
   const headRotate =
-    focusField === "email" || focusField === "name"
-      ? -5 + lookProgress * 10
-      : peeking
+    phase === "crouch"
+      ? 8
+      : phase === "leap"
       ? -6
+      : phase === "walkoff"
+      ? 4
+      : focusField === "email" || focusField === "name"
+      ? -4 + lookProgress * 8
+      : isCoveringEyes
+      ? -8
       : mouseOffset.x * 3;
 
-  const statusText = success
-    ? "Welcome back! Opening Vault..."
-    : handsCovering
-    ? "Privacy mode — eyes covered!"
-    : peeking
-    ? "Peeking at password..."
-    : hasError
-    ? "Hmm, double-check details!"
-    : focusField === "email" || focusField === "name"
-    ? "Reading carefully..."
-    : "Ready to edit & save your docs";
+  // Overall character horizontal/vertical stage motion matching video frames 0..5
+  const stageTransform =
+    phase === "crouch"
+      ? { x: -16, y: 18, scale: 0.96 }
+      : phase === "leap"
+      ? { x: -8, y: -26, scale: 1.02 }
+      : phase === "land"
+      ? { x: 0, y: 4, scale: 1 }
+      : phase === "walkoff"
+      ? { x: 56, y: 0, scale: 1 }
+      : { x: 10, y: 0, scale: 1 };
+
+  // Left & Right arm poses across phases
+  const leftArmAnim =
+    phase === "crouch"
+      ? { rotate: 24, x: 2, y: 8 }
+      : phase === "leap"
+      ? { rotate: 68, x: -8, y: -12 }
+      : phase === "land"
+      ? { rotate: 18, x: -2, y: 2 }
+      : phase === "walkoff"
+      ? { rotate: -14, x: 2, y: 4 }
+      : isCoveringEyes
+      ? { rotate: -135, x: 20, y: -38 }
+      : isPeeking
+      ? { rotate: -135, x: 20, y: -38 }
+      : { rotate: -48, x: 14, y: -4 }; // cool crossed-arms lean
+
+  const rightArmAnim =
+    phase === "crouch"
+      ? { rotate: -28, x: -2, y: 10 }
+      : phase === "leap"
+      ? { rotate: -68, x: 8, y: -12 }
+      : phase === "land"
+      ? { rotate: -18, x: 2, y: 2 }
+      : phase === "walkoff"
+      ? { rotate: 16, x: -2, y: 4 }
+      : isCoveringEyes
+      ? { rotate: 135, x: -18, y: -38 }
+      : isPeeking
+      ? { rotate: 42, x: -6, y: -10 }
+      : { rotate: 48, x: -14, y: -4 }; // cool crossed-arms lean
+
+  // Left & Right leg poses (crouch -> leap -> wide land -> cool crossed-leg lean -> walkoff)
+  const leftLegAnim =
+    phase === "crouch"
+      ? { rotate: 22, x: -6, y: -6 }
+      : phase === "leap"
+      ? { rotate: 26, x: -8, y: -6 }
+      : phase === "land"
+      ? { rotate: 18, x: -6, y: 0 }
+      : phase === "walkoff"
+      ? { rotate: [14, -14, 14], x: 0, y: 0 }
+      : { rotate: -6, x: 4, y: 0 };
+
+  const rightLegAnim =
+    phase === "crouch"
+      ? { rotate: -22, x: 6, y: -6 }
+      : phase === "leap"
+      ? { rotate: -26, x: 8, y: -6 }
+      : phase === "land"
+      ? { rotate: -18, x: 6, y: 0 }
+      : phase === "walkoff"
+      ? { rotate: [-14, 14, -14], x: 0, y: 0 }
+      : { rotate: 14, x: -12, y: 2 }; // crossed-ankle cool lean
+
+  // Briefcase motion (drops on crouch/leap, rests on floor during form entry, picked up on walkoff)
+  const briefcaseAnim =
+    phase === "crouch"
+      ? { x: 64, y: -6, opacity: 1, scale: 1 }
+      : phase === "leap"
+      ? { x: 112, y: 12, opacity: 1, scale: 0.95 }
+      : phase === "land"
+      ? { x: 112, y: 14, opacity: 0.85, scale: 0.92 }
+      : phase === "walkoff"
+      ? { x: 30, y: -32, opacity: 1, scale: 1 }
+      : { x: 112, y: 14, opacity: 0, scale: 0.85 };
 
   return (
-    <div className="relative flex flex-col items-center justify-end pt-5 pb-3 px-4 bg-gradient-to-br from-[#0a0a0c] via-[#13171b] to-[#0a1d1b] text-white overflow-hidden select-none">
-      {/* Subtle animated ambient glow */}
-      <div className="pointer-events-none absolute -top-12 -left-10 h-36 w-36 rounded-full bg-rose-500/25 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-12 -right-10 h-36 w-36 rounded-full bg-emerald-500/25 blur-2xl" />
+    <div className="relative w-[170px] sm:w-[190px] h-[270px] sm:h-[300px] shrink-0 select-none pointer-events-none flex items-end justify-center">
+      <svg viewBox="0 0 210 290" className="w-full h-full overflow-visible">
+        <defs>
+          <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(68, 22, 4, 0.42)" />
+            <stop offset="100%" stopColor="rgba(68, 22, 4, 0)" />
+          </radialGradient>
+          <linearGradient id="blazerGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#d4d7dd" />
+            <stop offset="55%" stopColor="#b0b5be" />
+            <stop offset="100%" stopColor="#8d939e" />
+          </linearGradient>
+          <linearGradient id="pantsGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#262930" />
+            <stop offset="50%" stopColor="#14161a" />
+            <stop offset="100%" stopColor="#090a0c" />
+          </linearGradient>
+          <linearGradient id="skinGrad" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stopColor="#ffe0c8" />
+            <stop offset="100%" stopColor="#ebb896" />
+          </linearGradient>
+          <linearGradient id="hairGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#f9d26b" />
+            <stop offset="60%" stopColor="#dfa63c" />
+            <stop offset="100%" stopColor="#b97f21" />
+          </linearGradient>
+          <linearGradient id="caseGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#7a4427" />
+            <stop offset="100%" stopColor="#4c2612" />
+          </linearGradient>
+        </defs>
 
-      {/* Brand badge + live reaction speech pill */}
-      <div className="relative z-10 w-full flex items-center justify-between gap-2 mb-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-bold text-zinc-100">
-          <Sparkles className="w-3 h-3 text-rose-400" />
-          DocModify Studio
-        </span>
-        <motion.span
-          key={statusText}
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold border ${
-            hasError
-              ? "bg-rose-500/20 border-rose-400/40 text-rose-200"
-              : handsCovering
-              ? "bg-amber-500/20 border-amber-400/40 text-amber-200"
-              : "bg-emerald-500/20 border-emerald-400/40 text-emerald-200"
-          }`}
+        {/* Ground Shadow */}
+        <motion.ellipse
+          cx="92"
+          cy="274"
+          rx={phase === "leap" ? 30 : 44}
+          ry="8"
+          fill="url(#floorShadow)"
+          animate={{ x: stageTransform.x }}
+          transition={{ type: "spring", stiffness: 160, damping: 18 }}
+        />
+
+        {/* Briefcase (brown leather with brass clasp) */}
+        <motion.g
+          animate={briefcaseAnim}
+          transition={{ type: "spring", stiffness: 170, damping: 18 }}
         >
-          {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
-          {statusText}
-        </motion.span>
-      </div>
-
-      {/* Interactive Character SVG */}
-      <motion.div
-        animate={
-          hasError
-            ? { x: [0, -9, 9, -6, 6, 0] }
-            : success
-            ? { y: [0, -8, 0] }
-            : { y: [0, -2, 0] }
-        }
-        transition={
-          hasError || success
-            ? { duration: 0.45 }
-            : { duration: 3.2, repeat: Infinity, ease: "easeInOut" }
-        }
-        className="relative z-10 w-44 h-36 flex items-end justify-center"
-      >
-        <svg viewBox="0 0 220 175" className="w-full h-full overflow-visible">
-          <defs>
-            <linearGradient id="mascotBody" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#f43f5e" />
-              <stop offset="55%" stopColor="#ef4444" />
-              <stop offset="100%" stopColor="#f97316" />
-            </linearGradient>
-            <linearGradient id="mascotBelly" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fff1f2" />
-              <stop offset="100%" stopColor="#ffe4e6" />
-            </linearGradient>
-            <linearGradient id="mascotScarf" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#10b981" />
-              <stop offset="100%" stopColor="#06b6d4" />
-            </linearGradient>
-          </defs>
-
-          {/* Subtle platform shadow */}
-          <ellipse cx="110" cy="168" rx="64" ry="6" fill="rgba(0,0,0,0.45)" />
-
-          {/* Torso */}
+          <ellipse cx="18" cy="264" rx="18" ry="4" fill="rgba(60, 18, 4, 0.3)" />
+          {/* Handle */}
           <path
-            d="M48 168 C48 118 68 106 110 106 C152 106 172 118 172 168 Z"
-            fill="url(#mascotBody)"
+            d="M11 236 C11 229, 25 229, 25 236"
+            fill="none"
+            stroke="#3d1d0c"
+            strokeWidth="3.2"
+            strokeLinecap="round"
           />
-          <path
-            d="M74 168 C74 134 86 124 110 124 C134 124 146 134 146 168 Z"
-            fill="url(#mascotBelly)"
-          />
-          {/* Teal Emerald Collar Band */}
-          <path
-            d="M66 114 Q110 128 154 114 Q158 124 148 128 Q110 140 72 128 Q62 124 66 114 Z"
-            fill="url(#mascotScarf)"
-          />
+          {/* Body */}
+          <rect x="0" y="236" width="36" height="26" rx="4" fill="url(#caseGrad)" />
+          <path d="M0 245 Q18 249 36 245" stroke="#361808" strokeWidth="1.5" fill="none" />
+          {/* Brass Clasp */}
+          <rect x="15.5" y="244" width="5" height="4" rx="1" fill="#f3c669" />
+        </motion.g>
 
-          {/* Articulated Head Group */}
+        {/* Articulated Character */}
+        <motion.g
+          animate={{
+            x: stageTransform.x,
+            y: stageTransform.y,
+            scale: stageTransform.scale,
+            ...(hasError ? { rotate: [0, -3, 3, -2, 2, 0] } : {}),
+          }}
+          transition={
+            phase === "walkoff"
+              ? { duration: 0.7, ease: "easeInOut" }
+              : { type: "spring", stiffness: 150, damping: 16 }
+          }
+          style={{ originX: "92px", originY: "250px" }}
+        >
+          {/* Left Leg */}
           <motion.g
-            animate={{ rotate: headRotate, y: handsCovering ? 3 : 0 }}
-            transition={{ type: "spring", stiffness: 200, damping: 18 }}
-            style={{ originX: "110px", originY: "95px" }}
+            animate={leftLegAnim}
+            transition={
+              phase === "walkoff"
+                ? { duration: 0.35, repeat: Infinity }
+                : { type: "spring", stiffness: 170, damping: 17 }
+            }
+            style={{ originX: "78px", originY: "172px" }}
           >
-            {/* Cute Ears / Headphones */}
-            <circle cx="52" cy="64" r="16" fill="#0f172a" stroke="#10b981" strokeWidth="3" />
-            <circle cx="168" cy="64" r="16" fill="#0f172a" stroke="#10b981" strokeWidth="3" />
             <path
-              d="M52 52 C56 16 164 16 168 52"
-              fill="none"
-              stroke="#10b981"
-              strokeWidth="4.5"
-              strokeLinecap="round"
+              d="M68 170 L62 222 L58 260 L74 260 L82 222 L88 172 Z"
+              fill="url(#pantsGrad)"
             />
-
-            {/* Rounded Head */}
-            <rect x="54" y="26" width="112" height="92" rx="44" fill="url(#mascotBody)" />
-            {/* Face Mask */}
-            <rect x="65" y="42" width="90" height="66" rx="30" fill="#ffffff" />
-
-            {/* Left Eye */}
-            <g transform="translate(88, 68)">
-              <circle cx="0" cy="0" r="13" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.5" />
-              {blink ? (
-                <path d="M-9 0 Q0 4 9 0" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
-              ) : success ? (
-                <path d="M-8 2 Q0 -7 8 2" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
-              ) : (
-                <motion.g
-                  animate={{ x: pupilX, y: pupilY }}
-                  transition={{ type: "spring", stiffness: 320, damping: 24 }}
-                >
-                  <circle cx="0" cy="0" r="6.5" fill="#0f172a" />
-                  <circle cx="2.2" cy="-2.2" r="2.1" fill="#ffffff" />
-                </motion.g>
-              )}
-            </g>
-
-            {/* Right Eye */}
-            <g transform="translate(132, 68)">
-              <circle cx="0" cy="0" r="13" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.5" />
-              {blink ? (
-                <path d="M-9 0 Q0 4 9 0" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
-              ) : success ? (
-                <path d="M-8 2 Q0 -7 8 2" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
-              ) : (
-                <motion.g
-                  animate={{ x: pupilX, y: pupilY }}
-                  transition={{ type: "spring", stiffness: 320, damping: 24 }}
-                >
-                  <circle cx="0" cy="0" r="6.5" fill="#0f172a" />
-                  <circle cx="2.2" cy="-2.2" r="2.1" fill="#ffffff" />
-                </motion.g>
-              )}
-            </g>
-
-            {/* Cheeks */}
-            <ellipse cx="74" cy="82" rx="6" ry="3.5" fill="#fda4af" opacity="0.7" />
-            <ellipse cx="146" cy="82" rx="6" ry="3.5" fill="#fda4af" opacity="0.7" />
-
-            {/* Expressive Mouth */}
-            {hasError ? (
-              <path
-                d="M100 94 Q110 86 120 94"
-                stroke="#0f172a"
-                strokeWidth="3"
-                fill="none"
-                strokeLinecap="round"
-              />
-            ) : peeking ? (
-              <circle cx="110" cy="91" r="4.5" fill="#0f172a" />
-            ) : (
-              <path
-                d={
-                  success
-                    ? "M96 86 Q110 102 124 86 Z"
-                    : "M99 88 Q110 97 121 88"
-                }
-                stroke="#0f172a"
-                strokeWidth="3"
-                fill={success ? "#fb7185" : "none"}
-                strokeLinecap="round"
-              />
-            )}
+            {/* White Sneaker */}
+            <path
+              d="M55 258 C53 266, 75 268, 78 262 L76 257 Z"
+              fill="#f8fafc"
+            />
+            <path d="M55 264 L77 264" stroke="#cbd5e1" strokeWidth="2" />
           </motion.g>
 
-          {/* Left Hand (raises smoothly to cover left eye on password focus) */}
-          <g transform="translate(67, 148)">
-            <motion.g
-              animate={
-                handsCovering
-                  ? { x: 20, y: -78, rotate: 14 }
-                  : peeking
-                  ? { x: 20, y: -78, rotate: 14 }
-                  : { x: 0, y: 0, rotate: 0 }
-              }
-              transition={{ type: "spring", stiffness: 250, damping: 20 }}
-            >
-              <rect x="-19" y="-16" width="38" height="32" rx="16" fill="#e11d48" stroke="#ffffff" strokeWidth="2.5" />
-              <line x1="-8" y1="-10" x2="-8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-              <line x1="0" y1="-12" x2="0" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-              <line x1="8" y1="-10" x2="8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-            </motion.g>
-          </g>
+          {/* Right Leg */}
+          <motion.g
+            animate={rightLegAnim}
+            transition={
+              phase === "walkoff"
+                ? { duration: 0.35, repeat: Infinity }
+                : { type: "spring", stiffness: 170, damping: 17 }
+            }
+            style={{ originX: "102px", originY: "172px" }}
+          >
+            <path
+              d="M92 172 L98 222 L104 260 L120 260 L116 222 L110 170 Z"
+              fill="url(#pantsGrad)"
+            />
+            {/* White Sneaker */}
+            <path
+              d="M102 257 L102 262 C104 268, 126 266, 124 258 Z"
+              fill="#ffffff"
+            />
+            <path d="M103 264 L123 264" stroke="#cbd5e1" strokeWidth="2" />
+          </motion.g>
 
-          {/* Right Hand (covers right eye; lowers when peeking) */}
-          <g transform="translate(153, 148)">
-            <motion.g
-              animate={
-                handsCovering
-                  ? { x: -20, y: -78, rotate: -14 }
-                  : peeking
-                  ? { x: -8, y: -26, rotate: -6 }
-                  : { x: 0, y: 0, rotate: 0 }
-              }
-              transition={{ type: "spring", stiffness: 250, damping: 20 }}
-            >
-              <rect x="-19" y="-16" width="38" height="32" rx="16" fill="#e11d48" stroke="#ffffff" strokeWidth="2.5" />
-              <line x1="-8" y1="-10" x2="-8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-              <line x1="0" y1="-12" x2="0" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-              <line x1="8" y1="-10" x2="8" y2="0" stroke="#fff1f2" strokeWidth="2" strokeLinecap="round" />
-            </motion.g>
-          </g>
-        </svg>
-      </motion.div>
+          {/* Torso: White Shirt + Grey Blazer */}
+          <path
+            d="M66 108 C64 98, 118 98, 116 108 L112 176 C112 180, 68 180, 68 176 Z"
+            fill="#f1f5f9"
+          />
+          {/* Grey Blazer Left & Right Panels */}
+          <path
+            d="M64 108 C60 112, 58 145, 62 176 L86 176 L88 112 L78 104 Z"
+            fill="url(#blazerGrad)"
+          />
+          <path
+            d="M118 108 C122 112, 124 145, 120 176 L96 176 L94 112 L104 104 Z"
+            fill="url(#blazerGrad)"
+          />
+          {/* Blazer Lapels */}
+          <path d="M78 104 L88 134 L79 136 Z" fill="#9ca3af" />
+          <path d="M104 104 L94 134 L103 136 Z" fill="#9ca3af" />
+
+          {/* Left Arm */}
+          <motion.g
+            animate={leftArmAnim}
+            transition={{ type: "spring", stiffness: 180, damping: 18 }}
+            style={{ originX: "65px", originY: "112px" }}
+          >
+            <rect x="50" y="108" width="17" height="54" rx="8.5" fill="url(#blazerGrad)" />
+            <circle cx="58.5" cy="164" r="7.5" fill="url(#skinGrad)" />
+          </motion.g>
+
+          {/* Right Arm */}
+          <motion.g
+            animate={rightArmAnim}
+            transition={{ type: "spring", stiffness: 180, damping: 18 }}
+            style={{ originX: "117px", originY: "112px" }}
+          >
+            <rect x="115" y="108" width="17" height="54" rx="8.5" fill="url(#blazerGrad)" />
+            <circle cx="123.5" cy="164" r="7.5" fill="url(#skinGrad)" />
+          </motion.g>
+
+          {/* Neck + Head */}
+          <rect x="84" y="88" width="14" height="18" rx="6" fill="#e2a884" />
+          <motion.g
+            animate={{ rotate: headRotate }}
+            transition={{ type: "spring", stiffness: 190, damping: 17 }}
+            style={{ originX: "91px", originY: "92px" }}
+          >
+            {/* Ears */}
+            <circle cx="67" cy="68" r="5.5" fill="#eab390" />
+            <circle cx="115" cy="68" r="5.5" fill="#eab390" />
+
+            {/* Face */}
+            <rect x="69" y="42" width="44" height="52" rx="22" fill="url(#skinGrad)" />
+
+            {/* Blonde Beard & Mustache */}
+            <path
+              d="M70 72 C70 92, 112 92, 112 72 C108 82, 74 82, 70 72 Z"
+              fill="url(#hairGrad)"
+              opacity="0.92"
+            />
+            <path
+              d="M82 77 Q91 74 100 77"
+              stroke="#c98e2b"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              fill="none"
+            />
+
+            {/* Blonde Swept Hair */}
+            <path
+              d="M67 57 C66 34, 116 32, 115 57 C110 47, 74 47, 67 57 Z"
+              fill="url(#hairGrad)"
+            />
+            <path
+              d="M72 44 C78 30, 108 30, 112 45 C100 39, 82 40, 72 44 Z"
+              fill="#fadb7d"
+            />
+
+            {/* Eyebrows */}
+            <path
+              d={hasError ? "M77 56 L86 59" : "M77 57 Q81.5 55 86 57"}
+              stroke="#a87018"
+              strokeWidth="2"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path
+              d={hasError ? "M96 59 L105 56" : "M96 57 Q100.5 55 105 57"}
+              stroke="#a87018"
+              strokeWidth="2"
+              strokeLinecap="round"
+              fill="none"
+            />
+
+            {/* Eyes */}
+            <g transform="translate(82, 64)">
+              <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
+              {blink ? (
+                <line x1="-4" y1="0" x2="4" y2="0" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
+              ) : (
+                <motion.circle
+                  cx={pupilX}
+                  cy={pupilY}
+                  r="2.3"
+                  fill="#1e293b"
+                  animate={{ cx: pupilX, cy: pupilY }}
+                  transition={{ type: "spring", stiffness: 300, damping: 24 }}
+                />
+              )}
+            </g>
+            <g transform="translate(100, 64)">
+              <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
+              {blink ? (
+                <line x1="-4" y1="0" x2="4" y2="0" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
+              ) : (
+                <motion.circle
+                  cx={pupilX}
+                  cy={pupilY}
+                  r="2.3"
+                  fill="#1e293b"
+                  animate={{ cx: pupilX, cy: pupilY }}
+                  transition={{ type: "spring", stiffness: 300, damping: 24 }}
+                />
+              )}
+            </g>
+
+            {/* Nose */}
+            <path d="M91 64 L92.5 72 L89.5 73" stroke="#d49670" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+
+            {/* Mouth */}
+            {hasError ? (
+              <path d="M86 83 Q91 79 96 83" stroke="#7c2d12" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+            ) : (
+              <path d="M86 81 Q91 84.5 96 81" stroke="#8c3b19" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+            )}
+          </motion.g>
+        </motion.g>
+      </svg>
     </div>
   );
 }
@@ -319,8 +441,9 @@ export default function AnimatedAuthCard({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, setUser } = useApp();
-  const cardRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
+  const [phase, setPhase] = useState<IntroPhase>("crouch");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -336,6 +459,20 @@ export default function AnimatedAuthCard({
   const nextUrl =
     rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+
+  // Replicate exact video choreography timeline on mount / mode switch:
+  // crouch + briefcase -> leap with arms spread -> wide land -> cool arms-crossed lean
+  useEffect(() => {
+    setPhase("crouch");
+    const t1 = setTimeout(() => setPhase("leap"), 320);
+    const t2 = setTimeout(() => setPhase("land"), 780);
+    const t3 = setTimeout(() => setPhase("lean"), 1180);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [mode]);
 
   useEffect(() => {
     if (user) {
@@ -358,8 +495,9 @@ export default function AnimatedAuthCard({
             try {
               const res = await authGoogle(resp.credential);
               setSuccess(true);
+              setPhase("walkoff");
               setUser(res.user, res.token);
-              router.push(nextUrl);
+              setTimeout(() => router.push(nextUrl), 550);
             } catch (e) {
               setError(e instanceof Error ? e.message : "Google Sign-In failed");
             } finally {
@@ -370,7 +508,7 @@ export default function AnimatedAuthCard({
         window.google.accounts.id.renderButton(btnEl, {
           theme: "outline",
           size: "large",
-          width: 360,
+          width: 320,
         });
       }
     };
@@ -392,8 +530,8 @@ export default function AnimatedAuthCard({
   }, [googleClientId, nextUrl, router, setUser, mode]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
+    if (!stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
     setMouseOffset({
@@ -419,8 +557,9 @@ export default function AnimatedAuthCard({
           ? await authRegister({ name, email, password })
           : await authLogin({ email, password });
       setSuccess(true);
+      setPhase("walkoff");
       setUser(res.user, res.token);
-      router.push(nextUrl);
+      setTimeout(() => router.push(nextUrl), 550);
     } catch (err) {
       setError(
         err instanceof Error
@@ -434,76 +573,160 @@ export default function AnimatedAuthCard({
     }
   };
 
+  const formReady = phase !== "crouch";
+
   return (
     <div
+      ref={stageRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setMouseOffset({ x: 0, y: 0 })}
-      className="flex-1 flex items-center justify-center p-4 sm:p-8"
+      className="flex-1 min-h-[calc(100vh-64px)] flex items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-[#dc6b29] via-[#d26322] to-[#be5217]"
     >
-      <div
-        ref={cardRef}
-        className="w-full max-w-[460px] rounded-3xl overflow-hidden shadow-2xl border border-rose-200/80 dark:border-white/15 bg-white dark:bg-[#14171c]"
-      >
-        {/* Top Interactive Animated Character Stage */}
-        <AnimatedMascot
-          focusField={focusField}
-          showPassword={showPassword}
-          lookProgress={lookProgress}
-          mouseOffset={mouseOffset}
-          hasError={Boolean(error)}
-          busy={busy}
-          success={success}
-        />
+      <div className="w-full max-w-[680px] flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
+        {/* Left-Side Animated 3D-Styled Character (matching Visme entrance + lean + walkoff) */}
+        <div className="order-2 sm:order-1 -mt-4 sm:mt-8">
+          <AnimatedVismeCharacter
+            phase={phase}
+            focusField={focusField}
+            showPassword={showPassword}
+            lookProgress={lookProgress}
+            mouseOffset={mouseOffset}
+            hasError={Boolean(error)}
+          />
+        </div>
 
-        {/* Bottom Interactive Auth Form */}
-        <div className="p-6 sm:p-8 space-y-5">
-          {/* Login / Sign Up Mode Switcher Pills */}
-          <div className="grid grid-cols-2 rounded-2xl bg-slate-100 dark:bg-[#0d1014] p-1 border border-slate-200/80 dark:border-white/10">
+        {/* Center-Right Clean Burnt-Orange Stage Form with White Inputs & Crisp Black CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: -38 }}
+          animate={formReady ? { opacity: 1, y: 0 } : { opacity: 0, y: -38 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className="order-1 sm:order-2 w-full max-w-[360px] space-y-4 text-white"
+        >
+          {/* Mode Switcher */}
+          <div className="grid grid-cols-2 rounded-lg bg-black/20 p-1 backdrop-blur-xs border border-white/15">
             <Link
               href={`/login?next=${encodeURIComponent(nextUrl)}`}
-              className={`text-center rounded-xl py-2 text-xs font-extrabold transition ${
+              className={`text-center rounded-md py-1.5 text-xs font-bold transition ${
                 mode === "login"
-                  ? "bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-black text-white shadow-sm"
+                  : "text-white/80 hover:text-white"
               }`}
             >
               Sign In
             </Link>
             <Link
               href={`/register?next=${encodeURIComponent(nextUrl)}`}
-              className={`text-center rounded-xl py-2 text-xs font-extrabold transition ${
+              className={`text-center rounded-md py-1.5 text-xs font-bold transition ${
                 mode === "register"
-                  ? "bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-black text-white shadow-sm"
+                  : "text-white/80 hover:text-white"
               }`}
             >
-              Create Account
+              Register Now
             </Link>
           </div>
 
           <div className="text-center">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              {mode === "login" ? "Welcome back to Studio" : "Create your Vault account"}
+            <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
+              {mode === "login" ? "Sign In" : "Register Now"}
             </h1>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Access exact-format PDF editing, OCR, 115+ fonts &amp; private SQL Vault.
+            <p className="mt-1 text-xs text-white/85">
+              {mode === "login"
+                ? "Sign in to access DocModify Studio & private Vault."
+                : "Create your account to edit PDFs, Word & Docs."}
             </p>
           </div>
 
           {error && (
-            <div className="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200">
+            <div className="rounded-lg bg-black/45 border border-white/25 px-3.5 py-2 text-xs font-semibold text-amber-100">
               {error}
             </div>
           )}
 
-          {/* Google Sign-In */}
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {mode === "register" && (
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onFocus={() => setFocusField("name")}
+                  onBlur={() => setFocusField((f) => (f === "name" ? "idle" : f))}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full rounded-md bg-white text-slate-900 placeholder-slate-400 pl-10 pr-3.5 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-black/50"
+                />
+              </div>
+            )}
+
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="email"
+                required
+                value={email}
+                onFocus={() => setFocusField("email")}
+                onBlur={() => setFocusField((f) => (f === "email" ? "idle" : f))}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email Address"
+                className="w-full rounded-md bg-white text-slate-900 placeholder-slate-400 pl-10 pr-3.5 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-black/50"
+              />
+            </div>
+
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={mode === "register" ? 6 : undefined}
+                value={password}
+                onFocus={() => setFocusField("password")}
+                onBlur={() => setFocusField((f) => (f === "password" ? "idle" : f))}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === "register" ? "Password (min 6 chars)" : "Password"}
+                className="w-full rounded-md bg-white text-slate-900 placeholder-slate-400 pl-10 pr-10 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-black/50"
+              />
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setShowPassword((v) => !v)}
+                title={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-md bg-[#0a0a0c] hover:bg-black/90 text-white py-2.5 text-xs font-extrabold uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 transition"
+            >
+              {busy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : success ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <ArrowRight className="w-4 h-4" />
+              )}
+              {mode === "register" ? "CREATE ACCOUNT" : "SIGN IN"}
+            </button>
+          </form>
+
+          <div className="flex items-center gap-3 text-[11px] text-white/75">
+            <div className="flex-1 h-px bg-white/25" />
+            <span>or</span>
+            <div className="flex-1 h-px bg-white/25" />
+          </div>
+
           {googleClientId ? (
             <div className="space-y-2">
               <div id="google-signin-btn" className="flex justify-center min-h-[42px]" />
               {googleHint && (
-                <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200">
-                  Google Sign-In script was blocked by your browser (e.g. Brave Shields or ad-blocker). Allow{" "}
-                  <code>accounts.google.com</code> or use Email &amp; Password below.
+                <div className="rounded-lg bg-black/35 border border-white/20 p-2.5 text-[11px] text-white/90">
+                  Google Sign-In script was blocked by your browser. Allow{" "}
+                  <code>accounts.google.com</code> or use Email &amp; Password above.
                 </div>
               )}
             </div>
@@ -512,126 +735,26 @@ export default function AnimatedAuthCard({
               <button
                 type="button"
                 onClick={() => setGoogleHint((v) => !v)}
-                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-50 py-2.5 px-4 text-xs sm:text-sm font-bold text-slate-800 dark:text-white flex items-center justify-center gap-2.5 cursor-pointer transition"
+                className="w-full rounded-md bg-white/95 hover:bg-white py-2 px-4 text-xs font-bold text-slate-900 flex items-center justify-center gap-2 cursor-pointer shadow-sm transition"
               >
-                <span className="font-black text-base bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 bg-clip-text text-transparent">
-                  G
-                </span>
+                <span className="font-black text-sm text-[#d96c2c]">G</span>
                 Continue with Google
               </button>
               {googleHint && (
-                <div className="mt-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-3 text-[11px] text-amber-900 dark:text-amber-200">
+                <div className="mt-2 rounded-lg bg-black/35 border border-white/20 p-2.5 text-[11px] text-white/90">
                   Set <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> &amp; <code>GOOGLE_CLIENT_ID</code> to enable Google OAuth.
                 </div>
               )}
             </div>
           )}
 
-          <div className="flex items-center gap-3 text-xs text-slate-400">
-            <div className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
-            <span>or continue with email</span>
-            <div className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === "register" && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onFocus={() => setFocusField("name")}
-                    onBlur={() => setFocusField((f) => (f === "name" ? "idle" : f))}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="John Doe"
-                    className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onFocus={() => setFocusField("email")}
-                  onBlur={() => setFocusField((f) => (f === "email" ? "idle" : f))}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@university.edu"
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-rose-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  minLength={mode === "register" ? 6 : undefined}
-                  value={password}
-                  onFocus={() => setFocusField("password")}
-                  onBlur={() => setFocusField((f) => (f === "password" ? "idle" : f))}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === "register" ? "At least 6 characters" : "••••••••"}
-                  className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-[#0d1014] pl-9 pr-10 py-2.5 text-sm focus:outline-none focus:border-rose-500"
-                />
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setShowPassword((v) => !v)}
-                  title={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-2.5 p-0.5 text-slate-400 hover:text-rose-500 cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={busy}
-              className={`w-full rounded-xl py-2.5 text-sm font-extrabold shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition ${
-                mode === "register"
-                  ? "bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950"
-                  : "bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white"
-              }`}
-            >
-              {busy ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : success ? (
-                <CheckCircle2 className="w-4 h-4" />
-              ) : (
-                <ArrowRight className="w-4 h-4" />
-              )}
-              {mode === "register" ? "Create Account" : "Sign In to Studio"}
-            </button>
-          </form>
-
-          <div className="pt-1 flex items-center justify-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="pt-1 flex items-center justify-center gap-3 text-[11px] text-white/80">
             <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              SQL Vault Protected
+              <ShieldCheck className="w-3.5 h-3.5" />
+              DocModify Vault Protected
             </span>
-            <span>•</span>
-            <span>Exact Font &amp; OCR Ready</span>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
