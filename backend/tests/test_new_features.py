@@ -51,6 +51,11 @@ def test_compare_pdfs(tmp_path: Path):
     assert 0 < res["similarity_percent"] < 100
     assert res["added_count"] >= 1
     assert res["removed_count"] >= 1
+    assert any(p["before"] == "Total: $100" and p["after"] == "Total: $150" for p in res["changed_pairs"])
+    assert len(res["metadata_comparison"]) >= 6
+    assert "fonts_a" in res["font_comparison"] and "fonts_b" in res["font_comparison"]
+    assert len(res["executive_summary"]) >= 3
+    assert len(res["page_breakdown"]) == 1
 
 
 def test_pdf_forensic_clean_save_and_metadata(tmp_path: Path):

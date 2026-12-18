@@ -187,30 +187,88 @@ def word_to_pdf(input_path: Path, output_path: Path) -> dict[str, int]:
     return {"pages": page_count}
 
 
+def _format_pdf_date(raw: str) -> str:
+    """Convert PDF date string like D:20261217072832+05'30' into readable timestamp."""
+    import re
+
+    s = (raw or "").strip()
+    if not s:
+        return "Not set"
+    m = re.match(
+        r"^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([+\-Z].*)?$",
+        s,
+    )
+    if not m:
+        return s
+    y, mo, da, hh, mm, ss, tz = m.groups()
+    date_part = f"{y}-{mo or '01'}-{da or '01'}"
+    time_part = f"{hh or '00'}:{mm or '00'}:{ss or '00'}"
+    tz_clean = (tz or "").replace("'", ":").rstrip(":")
+    return f"{date_part} {time_part}{(' ' + tz_clean) if tz_clean else ''}"
+
+
 def audit_pdf_integrity(pdf_path: str | Path) -> dict[str, Any]:
-    """Run structural integrity signals: EOF markers, metadata dates, and font subset consistency."""
+    """Run structural integrity signals: EOF markers, metadata dates, font inventory, and span styles."""
     import re
 
     p = Path(pdf_path)
     raw_bytes = p.read_bytes()
     eof_count = raw_bytes.count(b"%%EOF")
+    file_size_bytes = len(raw_bytes)
 
     doc = fitz.open(str(p))
     try:
         meta = dict(doc.metadata or {})
+        page_count = len(doc)
         fonts_seen: list[str] = []
+        font_details_map: dict[str, dict[str, Any]] = {}
+        styles_seen: list[str] = []
         subset_count = 0
         non_subset_embedded_count = 0
-        for page in doc:
+        for pg_idx, page in enumerate(doc):
             for finfo in page.get_fonts(full=True):
                 fname = finfo[3] or ""
                 ftype = finfo[2] or ""
+                fenc = finfo[5] or ""
+                is_sub = bool(re.match(r"^[A-Z]{6}\+", fname))
+                clean_f = fname.split("+", 1)[1] if "+" in fname else fname
                 if fname and fname not in fonts_seen:
                     fonts_seen.append(fname)
-                    if re.match(r"^[A-Z]{6}\+", fname):
+                    if is_sub:
                         subset_count += 1
                     elif ftype != "Type1":
                         non_subset_embedded_count += 1
+                if fname:
+                    if fname not in font_details_map:
+                        font_details_map[fname] = {
+                            "raw_name": fname,
+                            "clean_name": clean_f,
+                            "type": ftype,
+                            "encoding": fenc,
+                            "is_subset": is_sub,
+                            "pages": [pg_idx + 1],
+                        }
+                    elif (pg_idx + 1) not in font_details_map[fname]["pages"]:
+                        font_details_map[fname]["pages"].append(pg_idx + 1)
+
+            td = page.get_text("dict")
+            for blk in td.get("blocks", []):
+                if blk.get("type") != 0:
+                    continue
+                for ln in blk.get("lines", []):
+                    for sp in ln.get("spans", []):
+                        st_txt = (sp.get("text") or "").strip()
+                        if not st_txt:
+                            continue
+                        sp_font = (sp.get("font") or "Helvetica")
+                        if "+" in sp_font:
+                            sp_font = sp_font.split("+", 1)[1]
+                        sp_size = round(float(sp.get("size", 11.0)), 1)
+                        c_int = int(sp.get("color", 0))
+                        c_hex = f"#{c_int:06X}"
+                        badge = f"{sp_font} {sp_size}pt {c_hex}"
+                        if badge not in styles_seen:
+                            styles_seen.append(badge)
     finally:
         doc.close()
 
@@ -230,17 +288,26 @@ def audit_pdf_integrity(pdf_path: str | Path) -> dict[str, Any]:
     return {
         "status": "Suspicious" if flags else "No signs of editing found",
         "eof_count": eof_count,
+        "file_size_bytes": file_size_bytes,
+        "page_count": page_count,
+        "pdf_format": meta.get("format") or "PDF",
         "date_mismatch": date_mismatch,
         "mixed_subsets": mixed_subsets,
         "fonts": fonts_seen,
+        "font_details": list(font_details_map.values()),
+        "styles": styles_seen[:30],
         "producer": meta.get("producer") or "",
         "creator": meta.get("creator") or "",
+        "creation_date": cdate,
+        "mod_date": mdate,
+        "creation_date_readable": _format_pdf_date(cdate),
+        "mod_date_readable": _format_pdf_date(mdate),
         "flags": flags,
     }
 
 
 def compare_pdfs(pdf_a_path: str | Path, pdf_b_path: str | Path) -> dict[str, Any]:
-    """Compare two PDFs, returning similarity percentage and line-level differences."""
+    """Compare two PDFs deeply across content, paired line changes, timestamps, metadata, fonts, and integrity."""
     import difflib
 
     doc_a = fitz.open(str(pdf_a_path))
@@ -272,6 +339,182 @@ def compare_pdfs(pdf_a_path: str | Path, pdf_b_path: str | Path) -> dict[str, An
             removed_count += 1
             diff_lines.append({"type": "removed", "text": tag[2:]})
 
+    # Per-page similarity + paired (before -> after) change extraction
+    changed_pairs: list[dict[str, Any]] = []
+    added_items: list[dict[str, Any]] = []
+    removed_items: list[dict[str, Any]] = []
+    page_breakdown: list[dict[str, Any]] = []
+
+    max_pages = max(len(pages_a), len(pages_b))
+    for p_idx in range(max_pages):
+        txt_a_p = pages_a[p_idx] if p_idx < len(pages_a) else ""
+        txt_b_p = pages_b[p_idx] if p_idx < len(pages_b) else ""
+        p_sim = round(difflib.SequenceMatcher(None, txt_a_p, txt_b_p).ratio() * 100.0, 2)
+        la = [ln.strip() for ln in txt_a_p.splitlines() if ln.strip()]
+        lb = [ln.strip() for ln in txt_b_p.splitlines() if ln.strip()]
+        sm = difflib.SequenceMatcher(None, la, lb)
+        p_changes = 0
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                continue
+            if tag == "replace":
+                seg_a = la[i1:i2]
+                seg_b = lb[j1:j2]
+                pair_n = min(len(seg_a), len(seg_b))
+                for k in range(pair_n):
+                    changed_pairs.append({"page": p_idx + 1, "before": seg_a[k], "after": seg_b[k]})
+                    p_changes += 1
+                for extra_a in seg_a[pair_n:]:
+                    removed_items.append({"page": p_idx + 1, "text": extra_a})
+                    p_changes += 1
+                for extra_b in seg_b[pair_n:]:
+                    added_items.append({"page": p_idx + 1, "text": extra_b})
+                    p_changes += 1
+            elif tag == "delete":
+                for ln in la[i1:i2]:
+                    removed_items.append({"page": p_idx + 1, "text": ln})
+                    p_changes += 1
+            elif tag == "insert":
+                for ln in lb[j1:j2]:
+                    added_items.append({"page": p_idx + 1, "text": ln})
+                    p_changes += 1
+
+        page_breakdown.append(
+            {
+                "page": p_idx + 1,
+                "similarity_percent": p_sim,
+                "chars_a": len(txt_a_p),
+                "chars_b": len(txt_b_p),
+                "words_a": len(txt_a_p.split()),
+                "words_b": len(txt_b_p.split()),
+                "changed_count": p_changes,
+            }
+        )
+
+    audit_a = audit_pdf_integrity(pdf_a_path)
+    audit_b = audit_pdf_integrity(pdf_b_path)
+
+    metadata_comparison = [
+        {
+            "field": "Producer",
+            "file_a": audit_a["producer"] or "Not set",
+            "file_b": audit_b["producer"] or "Not set",
+            "changed": audit_a["producer"] != audit_b["producer"],
+        },
+        {
+            "field": "Creator",
+            "file_a": audit_a["creator"] or "Not set",
+            "file_b": audit_b["creator"] or "Not set",
+            "changed": audit_a["creator"] != audit_b["creator"],
+        },
+        {
+            "field": "Creation Timestamp",
+            "file_a": audit_a["creation_date_readable"],
+            "file_b": audit_b["creation_date_readable"],
+            "changed": audit_a["creation_date"] != audit_b["creation_date"],
+        },
+        {
+            "field": "Modification Timestamp",
+            "file_a": audit_a["mod_date_readable"],
+            "file_b": audit_b["mod_date_readable"],
+            "changed": audit_a["mod_date"] != audit_b["mod_date"],
+        },
+        {
+            "field": "PDF Version",
+            "file_a": audit_a["pdf_format"],
+            "file_b": audit_b["pdf_format"],
+            "changed": audit_a["pdf_format"] != audit_b["pdf_format"],
+        },
+        {
+            "field": "Page Count",
+            "file_a": str(len(pages_a)),
+            "file_b": str(len(pages_b)),
+            "changed": len(pages_a) != len(pages_b),
+        },
+        {
+            "field": "File Size",
+            "file_a": f"{round(audit_a['file_size_bytes'] / 1024, 1)} KB",
+            "file_b": f"{round(audit_b['file_size_bytes'] / 1024, 1)} KB",
+            "changed": audit_a["file_size_bytes"] != audit_b["file_size_bytes"],
+        },
+        {
+            "field": "EOF Markers (Incremental Saves)",
+            "file_a": str(audit_a["eof_count"]),
+            "file_b": str(audit_b["eof_count"]),
+            "changed": audit_a["eof_count"] != audit_b["eof_count"],
+        },
+        {
+            "field": "Subset / Non-Subset Font Mix",
+            "file_a": "Mixed" if audit_a["mixed_subsets"] else "Consistent",
+            "file_b": "Mixed" if audit_b["mixed_subsets"] else "Consistent",
+            "changed": audit_a["mixed_subsets"] != audit_b["mixed_subsets"],
+        },
+    ]
+
+    clean_fonts_a = list(dict.fromkeys(f["clean_name"] for f in audit_a["font_details"]))
+    clean_fonts_b = list(dict.fromkeys(f["clean_name"] for f in audit_b["font_details"]))
+    set_fa = set(clean_fonts_a)
+    set_fb = set(clean_fonts_b)
+    added_fonts = [f for f in clean_fonts_b if f not in set_fa]
+    removed_fonts = [f for f in clean_fonts_a if f not in set_fb]
+    common_fonts = [f for f in clean_fonts_a if f in set_fb]
+
+    styles_a = audit_a["styles"]
+    styles_b = audit_b["styles"]
+    added_styles = [s for s in styles_b if s not in set(styles_a)]
+    removed_styles = [s for s in styles_a if s not in set(styles_b)]
+
+    font_comparison = {
+        "fonts_a": clean_fonts_a,
+        "fonts_b": clean_fonts_b,
+        "raw_fonts_a": audit_a["font_details"],
+        "raw_fonts_b": audit_b["font_details"],
+        "added_fonts": added_fonts,
+        "removed_fonts": removed_fonts,
+        "common_fonts": common_fonts,
+        "styles_a": styles_a,
+        "styles_b": styles_b,
+        "added_styles": added_styles,
+        "removed_styles": removed_styles,
+    }
+
+    words_a = len(text_a.split())
+    words_b = len(text_b.split())
+    stats = {
+        "words_a": words_a,
+        "words_b": words_b,
+        "chars_a": len(text_a),
+        "chars_b": len(text_b),
+        "lines_a": len(lines_a),
+        "lines_b": len(lines_b),
+        "modified_pairs": len(changed_pairs),
+        "added_lines": len(added_items),
+        "removed_lines": len(removed_items),
+    }
+
+    meta_changed_fields = [m["field"] for m in metadata_comparison if m["changed"]]
+    exec_bullets: list[str] = [
+        f"Overall text similarity is {similarity_percent}% across {len(pages_a)} page(s) vs {len(pages_b)} page(s) "
+        f"({words_a} vs {words_b} words).",
+        f"Detected {len(changed_pairs)} modified line pair(s), {len(added_items)} added line(s), and {len(removed_items)} removed line(s).",
+    ]
+    if meta_changed_fields:
+        exec_bullets.append(f"Metadata & timestamp differences found in: {', '.join(meta_changed_fields)}.")
+    else:
+        exec_bullets.append("All document metadata and creation/modification timestamps match identically.")
+    if added_fonts or removed_fonts:
+        exec_bullets.append(
+            f"Font inventory changed — Added: {', '.join(added_fonts) or 'None'}; Removed: {', '.join(removed_fonts) or 'None'}."
+        )
+    else:
+        exec_bullets.append(f"Font families are identical across both PDFs ({len(common_fonts)} shared font family/families).")
+    if audit_a["flags"] or audit_b["flags"]:
+        exec_bullets.append(
+            f"Structural integrity flags — File 1: {'; '.join(audit_a['flags']) or 'None'} | File 2: {'; '.join(audit_b['flags']) or 'None'}."
+        )
+    else:
+        exec_bullets.append("Both files have single EOF markers, consistent font subsetting, and matching creation/modification dates.")
+
     return {
         "page_count_a": len(pages_a),
         "page_count_b": len(pages_b),
@@ -279,11 +522,19 @@ def compare_pdfs(pdf_a_path: str | Path, pdf_b_path: str | Path) -> dict[str, An
         "added_count": added_count,
         "removed_count": removed_count,
         "diff_lines": diff_lines[:200],
-        "audit_a": audit_pdf_integrity(pdf_a_path),
-        "audit_b": audit_pdf_integrity(pdf_b_path),
+        "changed_pairs": changed_pairs[:120],
+        "added_items": added_items[:120],
+        "removed_items": removed_items[:120],
+        "page_breakdown": page_breakdown,
+        "stats": stats,
+        "metadata_comparison": metadata_comparison,
+        "font_comparison": font_comparison,
+        "executive_summary": exec_bullets,
+        "audit_a": audit_a,
+        "audit_b": audit_b,
         "summary": (
             f"Similarity: {similarity_percent}% | "
-            f"{added_count} added line(s), {removed_count} removed line(s) "
+            f"{len(changed_pairs)} modified pair(s), {len(added_items)} added, {len(removed_items)} removed "
             f"across {len(pages_a)} vs {len(pages_b)} page(s)."
         ),
     }

@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Download, Sparkles, UploadCloud } from "lucide-react";
 import {
+  type ComparePdfResult,
   downloadViaBlob,
   runComparePdfs,
   runCompressPdf,
@@ -83,17 +84,8 @@ export default function PdfUtilityRunner({
     fileName: string;
     docSession?: DocumentSession;
   } | null>(null);
-  const [compareResult, setCompareResult] = useState<{
-    page_count_a: number;
-    page_count_b: number;
-    similarity_percent: number;
-    added_count: number;
-    removed_count: number;
-    diff_lines: Array<{ type: "added" | "removed"; text: string }>;
-    audit_a?: { status: string; eof_count: number; date_mismatch: boolean; mixed_subsets: boolean; flags: string[] };
-    audit_b?: { status: string; eof_count: number; date_mismatch: boolean; mixed_subsets: boolean; flags: string[] };
-    summary: string;
-  } | null>(null);
+  const [compareResult, setCompareResult] = useState<ComparePdfResult | null>(null);
+  const [compareTab, setCompareTab] = useState<"overview" | "metadata" | "fonts" | "diff">("overview");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleSelect = (fileList: FileList | null) => {
@@ -165,7 +157,7 @@ export default function PdfUtilityRunner({
 
   return (
     <div className="min-h-full bg-[#f8f9fc] p-6 lg:p-10 flex flex-col items-center">
-      <div className="w-full max-w-2xl">
+      <div className={`w-full ${compareResult ? "max-w-5xl" : "max-w-2xl"} transition-all`}>
         <button
           type="button"
           onClick={onBack}
@@ -294,50 +286,356 @@ export default function PdfUtilityRunner({
             </div>
           )}
           {compareResult && (
-            <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900">
-                  Similarity: {compareResult.similarity_percent}%
-                </span>
-                <span className="text-xs font-semibold text-slate-600">
-                  +{compareResult.added_count} added · -{compareResult.removed_count} removed
-                </span>
+            <div className="mt-7 space-y-5 text-left">
+              {/* Top Metrics Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="text-[11px] font-semibold text-slate-500">Similarity</div>
+                  <div className="mt-0.5 text-xl font-extrabold text-slate-900">
+                    {compareResult.similarity_percent}%
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                  <div className="text-[11px] font-semibold text-amber-700">Modified Pairs</div>
+                  <div className="mt-0.5 text-xl font-extrabold text-amber-900">
+                    {compareResult.stats?.modified_pairs ?? compareResult.changed_pairs?.length ?? 0}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                  <div className="text-[11px] font-semibold text-emerald-700">Added Lines</div>
+                  <div className="mt-0.5 text-xl font-extrabold text-emerald-900">
+                    +{compareResult.stats?.added_lines ?? compareResult.added_count}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3">
+                  <div className="text-[11px] font-semibold text-rose-700">Removed Lines</div>
+                  <div className="mt-0.5 text-xl font-extrabold text-rose-900">
+                    -{compareResult.stats?.removed_lines ?? compareResult.removed_count}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 col-span-2 sm:col-span-1">
+                  <div className="text-[11px] font-semibold text-slate-500">Pages / Words</div>
+                  <div className="mt-0.5 text-xs font-bold text-slate-800">
+                    {compareResult.page_count_a} vs {compareResult.page_count_b} pg
+                  </div>
+                  {compareResult.stats && (
+                    <div className="text-[11px] text-slate-500">
+                      {compareResult.stats.words_a} vs {compareResult.stats.words_b} words
+                    </div>
+                  )}
+                </div>
               </div>
-              <p className="text-xs text-slate-600">{compareResult.summary}</p>
-              {(compareResult.audit_a || compareResult.audit_b) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+
+              {/* Sub-Navigation Tabs */}
+              <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1">
+                {(
+                  [
+                    { id: "overview", label: "All Details & Brief" },
+                    { id: "diff", label: "Side-by-Side Content Diff" },
+                    { id: "metadata", label: "Timestamps & Metadata" },
+                    { id: "fonts", label: "Font Families & Styles" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setCompareTab(t.id)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      compareTab === t.id
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Executive Brief (Shown in overview) */}
+              {(compareTab === "overview") && compareResult.executive_summary && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                    Brief Comparison Summary
+                  </div>
+                  <ul className="space-y-1.5 text-xs text-slate-800 list-disc pl-4">
+                    {compareResult.executive_summary.map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Integrity Audit Cards */}
+              {(compareTab === "overview" || compareTab === "metadata") && (compareResult.audit_a || compareResult.audit_b) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {compareResult.audit_a && (
-                    <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-                      <div className="font-bold text-slate-800">File 1 Integrity: {compareResult.audit_a.status}</div>
-                      <div className="text-slate-500 mt-0.5">EOF markers: {compareResult.audit_a.eof_count}</div>
+                    <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-slate-900">File 1: {files[0]?.name || "PDF A"}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            compareResult.audit_a.flags.length > 0
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {compareResult.audit_a.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        Created: <span className="font-semibold">{compareResult.audit_a.creation_date_readable || "Not set"}</span> · Modified:{" "}
+                        <span className="font-semibold">{compareResult.audit_a.mod_date_readable || "Not set"}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Producer: {compareResult.audit_a.producer || "Not set"} · EOF markers: {compareResult.audit_a.eof_count}
+                      </div>
+                      {compareResult.audit_a.flags.length > 0 && (
+                        <div className="text-[11px] text-amber-700 font-medium pt-0.5">
+                          Flags: {compareResult.audit_a.flags.join(" ")}
+                        </div>
+                      )}
                     </div>
                   )}
                   {compareResult.audit_b && (
-                    <div className="rounded-lg bg-white border border-slate-200 p-2.5">
-                      <div className="font-bold text-slate-800">File 2 Integrity: {compareResult.audit_b.status}</div>
-                      <div className="text-slate-500 mt-0.5">EOF markers: {compareResult.audit_b.eof_count}</div>
+                    <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-slate-900">File 2: {files[1]?.name || "PDF B"}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            compareResult.audit_b.flags.length > 0
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {compareResult.audit_b.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        Created: <span className="font-semibold">{compareResult.audit_b.creation_date_readable || "Not set"}</span> · Modified:{" "}
+                        <span className="font-semibold">{compareResult.audit_b.mod_date_readable || "Not set"}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Producer: {compareResult.audit_b.producer || "Not set"} · EOF markers: {compareResult.audit_b.eof_count}
+                      </div>
+                      {compareResult.audit_b.flags.length > 0 && (
+                        <div className="text-[11px] text-amber-700 font-medium pt-0.5">
+                          Flags: {compareResult.audit_b.flags.join(" ")}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               )}
-              {compareResult.diff_lines.length > 0 ? (
-                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[11px] space-y-1">
-                  {compareResult.diff_lines.map((d, i) => (
-                    <div
-                      key={i}
-                      className={
-                        d.type === "added"
-                          ? "bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded"
-                          : "bg-rose-50 text-rose-800 px-1.5 py-0.5 rounded"
-                      }
-                    >
-                      {d.type === "added" ? "+ " : "- "}
-                      {d.text}
-                    </div>
-                  ))}
+
+              {/* Metadata & Timestamps Comparison Table */}
+              {(compareTab === "overview" || compareTab === "metadata") && compareResult.metadata_comparison && (
+                <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                  <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-xs font-extrabold text-slate-800">
+                    Metadata &amp; Timestamp Comparison
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-slate-50/60 text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="text-left px-4 py-2 font-bold">Field</th>
+                          <th className="text-left px-4 py-2 font-bold">File 1 ({files[0]?.name || "A"})</th>
+                          <th className="text-left px-4 py-2 font-bold">File 2 ({files[1]?.name || "B"})</th>
+                          <th className="text-left px-4 py-2 font-bold">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {compareResult.metadata_comparison.map((row) => (
+                          <tr key={row.field} className={row.changed ? "bg-amber-50/40" : ""}>
+                            <td className="px-4 py-2 font-semibold text-slate-800">{row.field}</td>
+                            <td className="px-4 py-2 text-slate-600 font-mono text-[11px]">{row.file_a}</td>
+                            <td className="px-4 py-2 text-slate-600 font-mono text-[11px]">{row.file_b}</td>
+                            <td className="px-4 py-2">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  row.changed
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {row.changed ? "Changed" : "Match"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              ) : (
-                <p className="text-xs text-emerald-700 font-semibold">No text differences found between both PDFs.</p>
+              )}
+
+              {/* Font Family & Encoding Inventory Comparison */}
+              {(compareTab === "overview" || compareTab === "fonts") && compareResult.font_comparison && (
+                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-900">
+                      Font Family &amp; Subset Inventory Comparison
+                    </span>
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800">
+                        +{compareResult.font_comparison.added_fonts.length} Added Font(s)
+                      </span>
+                      <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 font-semibold text-rose-800">
+                        -{compareResult.font_comparison.removed_fonts.length} Removed Font(s)
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">
+                        {compareResult.font_comparison.common_fonts.length} Shared
+                      </span>
+                    </div>
+                  </div>
+
+                  {(compareResult.font_comparison.added_fonts.length > 0 ||
+                    compareResult.font_comparison.removed_fonts.length > 0) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 p-2.5">
+                        <div className="font-bold text-emerald-900">New Fonts in File 2</div>
+                        <div className="mt-1 text-emerald-800 font-mono">
+                          {compareResult.font_comparison.added_fonts.join(", ") || "None"}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-rose-50/70 border border-rose-200 p-2.5">
+                        <div className="font-bold text-rose-900">Missing from File 2</div>
+                        <div className="mt-1 text-rose-800 font-mono">
+                          {compareResult.font_comparison.removed_fonts.join(", ") || "None"}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+                    <div className="rounded-lg border border-slate-200 p-3">
+                      <div className="font-bold text-slate-800 mb-1.5">
+                        File 1 Embedded Fonts ({compareResult.font_comparison.raw_fonts_a.length})
+                      </div>
+                      <div className="space-y-1 max-h-40 overflow-y-auto">
+                        {compareResult.font_comparison.raw_fonts_a.map((f, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
+                            <span className="font-mono text-slate-800 truncate">{f.raw_name}</span>
+                            <span className="shrink-0 text-[10px] text-slate-500">
+                              {f.type} · {f.is_subset ? "Subset" : "Full"} · p.{f.pages.join(",")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 p-3">
+                      <div className="font-bold text-slate-800 mb-1.5">
+                        File 2 Embedded Fonts ({compareResult.font_comparison.raw_fonts_b.length})
+                      </div>
+                      <div className="space-y-1 max-h-40 overflow-y-auto">
+                        {compareResult.font_comparison.raw_fonts_b.map((f, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
+                            <span className="font-mono text-slate-800 truncate">{f.raw_name}</span>
+                            <span className="shrink-0 text-[10px] text-slate-500">
+                              {f.type} · {f.is_subset ? "Subset" : "Full"} · p.{f.pages.join(",")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Side-by-Side Content Differences (Before vs After Pairs + Added/Removed + Per-Page) */}
+              {(compareTab === "overview" || compareTab === "diff") && (
+                <div className="space-y-4">
+                  {/* Paired Before -> After Changes */}
+                  {compareResult.changed_pairs && compareResult.changed_pairs.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                      <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-xs font-extrabold text-slate-800">
+                        Side-by-Side Modified Content ({compareResult.changed_pairs.length} change(s))
+                      </div>
+                      <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                        {compareResult.changed_pairs.map((pair, idx) => (
+                          <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 px-4 py-2.5 text-xs items-start">
+                            <div className="sm:col-span-1">
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                                p.{pair.page}
+                              </span>
+                            </div>
+                            <div className="sm:col-span-5 rounded-md bg-rose-50 border border-rose-200/70 px-2.5 py-1.5 font-mono text-[11px] text-rose-900 break-words">
+                              - {pair.before}
+                            </div>
+                            <div className="sm:col-span-1 text-center text-slate-400 font-bold hidden sm:block">→</div>
+                            <div className="sm:col-span-5 rounded-md bg-emerald-50 border border-emerald-200/70 px-2.5 py-1.5 font-mono text-[11px] text-emerald-900 break-words">
+                              + {pair.after}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pure Added & Removed Lines */}
+                  {((compareResult.added_items && compareResult.added_items.length > 0) ||
+                    (compareResult.removed_items && compareResult.removed_items.length > 0)) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-rose-200 bg-white p-3.5">
+                        <div className="text-xs font-extrabold text-rose-900 mb-2">
+                          Removed Lines ({compareResult.removed_items?.length || 0})
+                        </div>
+                        <div className="max-h-48 overflow-y-auto space-y-1 font-mono text-[11px]">
+                          {(compareResult.removed_items || []).map((it, idx) => (
+                            <div key={idx} className="rounded bg-rose-50 px-2 py-1 text-rose-900 break-words">
+                              <span className="text-[10px] font-bold text-rose-600 mr-1.5">[p.{it.page}]</span>
+                              - {it.text}
+                            </div>
+                          ))}
+                          {(compareResult.removed_items?.length || 0) === 0 && (
+                            <p className="text-slate-400 font-sans">No standalone lines removed.</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-emerald-200 bg-white p-3.5">
+                        <div className="text-xs font-extrabold text-emerald-900 mb-2">
+                          Added Lines ({compareResult.added_items?.length || 0})
+                        </div>
+                        <div className="max-h-48 overflow-y-auto space-y-1 font-mono text-[11px]">
+                          {(compareResult.added_items || []).map((it, idx) => (
+                            <div key={idx} className="rounded bg-emerald-50 px-2 py-1 text-emerald-900 break-words">
+                              <span className="text-[10px] font-bold text-emerald-700 mr-1.5">[p.{it.page}]</span>
+                              + {it.text}
+                            </div>
+                          ))}
+                          {(compareResult.added_items?.length || 0) === 0 && (
+                            <p className="text-slate-400 font-sans">No standalone lines added.</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Per-Page Similarity Breakdown */}
+                  {compareResult.page_breakdown && compareResult.page_breakdown.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                      <div className="text-xs font-extrabold text-slate-800 mb-2">Per-Page Breakdown</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px]">
+                        {compareResult.page_breakdown.map((pg) => (
+                          <div key={pg.page} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between">
+                            <div>
+                              <div className="font-bold text-slate-800">Page {pg.page}</div>
+                              <div className="text-slate-500">
+                                {pg.words_a} vs {pg.words_b} words · {pg.changed_count} change(s)
+                              </div>
+                            </div>
+                            <span className="text-sm font-extrabold text-slate-900">{pg.similarity_percent}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {compareResult.diff_lines.length === 0 && (
+                    <p className="text-xs text-emerald-700 font-semibold">
+                      No text content differences found between both PDFs.
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           )}

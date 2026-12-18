@@ -595,42 +595,102 @@ export async function downloadViaBlob(pathOrUrl: string, fallbackFileName: strin
   setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
 }
 
+export interface PdfFontDetail {
+  raw_name: string;
+  clean_name: string;
+  type: string;
+  encoding: string;
+  is_subset: boolean;
+  pages: number[];
+}
+
+export interface PdfIntegrityAudit {
+  status: string;
+  eof_count: number;
+  file_size_bytes?: number;
+  page_count?: number;
+  pdf_format?: string;
+  date_mismatch: boolean;
+  mixed_subsets: boolean;
+  fonts: string[];
+  font_details?: PdfFontDetail[];
+  styles?: string[];
+  producer: string;
+  creator: string;
+  creation_date?: string;
+  mod_date?: string;
+  creation_date_readable?: string;
+  mod_date_readable?: string;
+  flags: string[];
+}
+
+export interface ComparePdfResult {
+  page_count_a: number;
+  page_count_b: number;
+  similarity_percent: number;
+  added_count: number;
+  removed_count: number;
+  diff_lines: Array<{ type: "added" | "removed"; text: string }>;
+  changed_pairs?: Array<{ page: number; before: string; after: string }>;
+  added_items?: Array<{ page: number; text: string }>;
+  removed_items?: Array<{ page: number; text: string }>;
+  page_breakdown?: Array<{
+    page: number;
+    similarity_percent: number;
+    chars_a: number;
+    chars_b: number;
+    words_a: number;
+    words_b: number;
+    changed_count: number;
+  }>;
+  stats?: {
+    words_a: number;
+    words_b: number;
+    chars_a: number;
+    chars_b: number;
+    lines_a: number;
+    lines_b: number;
+    modified_pairs: number;
+    added_lines: number;
+    removed_lines: number;
+  };
+  metadata_comparison?: Array<{
+    field: string;
+    file_a: string;
+    file_b: string;
+    changed: boolean;
+  }>;
+  font_comparison?: {
+    fonts_a: string[];
+    fonts_b: string[];
+    raw_fonts_a: PdfFontDetail[];
+    raw_fonts_b: PdfFontDetail[];
+    added_fonts: string[];
+    removed_fonts: string[];
+    common_fonts: string[];
+    styles_a: string[];
+    styles_b: string[];
+    added_styles: string[];
+    removed_styles: string[];
+  };
+  executive_summary?: string[];
+  audit_a?: PdfIntegrityAudit;
+  audit_b?: PdfIntegrityAudit;
+  summary: string;
+}
+
 export async function runComparePdfs(fileA: File, fileB: File) {
   const fd = new FormData();
   fd.append("file_a", fileA);
   fd.append("file_b", fileB);
-  const res = await fetch(`${API_BASE}/api/tools/compare`, {
-    method: "POST",
-    headers: authHeaders(),
-    body: fd,
-  });
-  return parseJsonOrThrow<{
-    page_count_a: number;
-    page_count_b: number;
-    similarity_percent: number;
-    added_count: number;
-    removed_count: number;
-    diff_lines: Array<{ type: "added" | "removed"; text: string }>;
-    audit_a?: {
-      status: string;
-      eof_count: number;
-      date_mismatch: boolean;
-      mixed_subsets: boolean;
-      fonts: string[];
-      producer: string;
-      creator: string;
-      flags: string[];
-    };
-    audit_b?: {
-      status: string;
-      eof_count: number;
-      date_mismatch: boolean;
-      mixed_subsets: boolean;
-      fonts: string[];
-      producer: string;
-      creator: string;
-      flags: string[];
-    };
-    summary: string;
-  }>(res);
+  const res = await fetchWithWakeRetry(
+    `${API_BASE}/api/tools/compare`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: fd,
+    },
+    2
+  );
+  return parseJsonOrThrow<ComparePdfResult>(res);
 }
