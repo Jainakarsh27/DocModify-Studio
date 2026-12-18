@@ -103,12 +103,14 @@ def _get_pg_pool():
             if _PG_POOL is None:
                 if ConnectionPool is None or dict_row is None:
                     raise RuntimeError("psycopg and psycopg_pool must be installed to use DATABASE_URL.")
-                min_sz = int(os.getenv("DB_POOL_MIN", "2"))
-                max_sz = int(os.getenv("DB_POOL_MAX", "25"))
+                min_sz = int(os.getenv("DB_POOL_MIN", "1"))
+                max_sz = int(os.getenv("DB_POOL_MAX", "8"))
                 _PG_POOL = ConnectionPool(
                     conninfo=DATABASE_URL,
                     min_size=min_sz,
                     max_size=max_sz,
+                    max_idle=180,
+                    reconnect_timeout=15,
                     kwargs={"row_factory": dict_row},
                     open=True,
                 )
@@ -330,7 +332,10 @@ def init_db() -> None:
     _with_write(_op)
 
 
-init_db()
+try:
+    init_db()
+except Exception as _init_exc:
+    print(f"[auth_service] Deferred init_db warning: {_init_exc}")
 
 
 def hash_password(password: str) -> str:

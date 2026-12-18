@@ -72,23 +72,30 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
 async function fetchWithWakeRetry(
   url: string,
   init: RequestInit,
-  attempts = 3
+  attempts = 5
 ): Promise<Response> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
       const res = await fetch(url, init);
       if ((res.status === 502 || res.status === 503 || res.status === 504) && i < attempts - 1) {
-        await new Promise((r) => setTimeout(r, 3500));
+        await new Promise((r) => setTimeout(r, 4000));
         continue;
+      }
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        throw new Error("Backend server on Render is waking up or restarting (502). Please wait 20–30 seconds and try again.");
       }
       return res;
     } catch (err) {
       lastErr = err;
       if (i < attempts - 1) {
-        await new Promise((r) => setTimeout(r, 3500));
+        await new Promise((r) => setTimeout(r, 4000));
       }
     }
+  }
+  const msg = lastErr instanceof Error ? lastErr.message : "";
+  if (msg.toLowerCase().includes("failed to fetch") || msg.toLowerCase().includes("networkerror")) {
+    throw new Error("Backend server on Render is temporarily unavailable or waking up. Please wait 20–30 seconds and try again.");
   }
   throw lastErr instanceof Error ? lastErr : new Error("Backend is waking up, please retry in a few seconds.");
 }

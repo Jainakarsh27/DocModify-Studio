@@ -57,6 +57,7 @@ from app.services.auth_service import (
     get_template_record,
     get_user_by_id,
     get_user_stats,
+    init_db,
     list_documents_for_user,
     list_template_records,
     list_user_activity,
@@ -144,6 +145,10 @@ def _save_upload_limited(upload: UploadFile, dest: Path, max_bytes: int = MAX_UP
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI):
+    try:
+        init_db()
+    except Exception as exc:
+        print(f"[startup] init_db deferred: {exc}")
     try:
         limiter = anyio.to_thread.current_default_thread_limiter()
         limiter.total_tokens = int(os.getenv("ANYIO_THREADS", "128"))
