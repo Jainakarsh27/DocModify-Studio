@@ -131,7 +131,21 @@ def _find_value_near_label(doc_text: str, label: str) -> str | None:
 
     # Smart generic aliases when user says "change amount to X" or "change total to X"
     low = clean_label.lower()
-    if low in ("amount", "total", "total amount", "price", "fare", "bill", "grand total"):
+    if low in (
+        "amount",
+        "total",
+        "total amount",
+        "price",
+        "final price",
+        "final amount",
+        "fare",
+        "total fare",
+        "bill",
+        "grand total",
+        "amount payable",
+        "net payable",
+        "balance due",
+    ):
         for i, line in enumerate(lines):
             if re.search(r"\b(?:total|amount|grand total|balance due)\b", line, flags=re.I):
                 m_curr = re.search(r"([₹$€£]\s?[\d,]+(?:\.\d+)?)", line)
@@ -215,19 +229,27 @@ def _build_proportional_price_ops(
 
     ratio = new_num / old_num
     price_label_re = re.compile(
-        r"\b(?:fare|base\s*fare|ride\s*fare|distance\s*fare|time\s*fare|subtotal|sub\s*total|"
-        r"discount|coupon|promo|gst|cgst|sgst|igst|tax|vat|service\s*charge|"
-        r"convenience\s*fee|platform\s*fee|booking\s*fee|toll|surcharge|tip|waiting\s*charge)\b",
+        r"\b(?:trip\s*charge|trip\s*fare|paid\s*to\s*airport|airport(?:\s*fee|\s*charge)?|"
+        r"fare|base\s*fare|ride\s*fare|distance\s*fare|time\s*fare|subtotal|sub\s*total|"
+        r"discount|promotion|promo|coupon|gst|cgst|sgst|igst|tax|vat|service\s*charge|"
+        r"convenience\s*fee|platform\s*fee|booking\s*fee|toll|tolls|surcharge|tip|waiting\s*charge|rounding)\b",
         flags=re.I,
     )
     curr_re = re.compile(r"([+\-−]?\s*[₹$€£]\s*[\d,]+(?:\.\d+)?)")
     ops: list[EditOperation] = []
     seen_targets: set[str] = {old_total_str.strip()}
 
-    for line in doc_text.splitlines():
+    lines = doc_text.splitlines()
+    for i, line in enumerate(lines):
         if not price_label_re.search(line):
             continue
-        for m in curr_re.finditer(line):
+        matches = list(curr_re.finditer(line))
+        if not matches and i + 1 < len(lines):
+            # Also check immediately following line if label and amount are stacked
+            next_line = lines[i + 1].strip()
+            if curr_re.fullmatch(next_line):
+                matches = list(curr_re.finditer(next_line))
+        for m in matches:
             val_str = m.group(1).strip()
             if val_str in seen_targets:
                 continue
@@ -370,7 +392,7 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
                 if label_val and new_part.lower() != label_val.lower() and looks_like_value:
                     final_new = _preserve_currency_prefix(label_val, new_part)
                     ops.append(EditOperation(op="replace", target=label_val, replacement=final_new))
-                    if total_label_re.search(resolved):
+                    if total_label_re.search(old_raw) or total_label_re.search(resolved):
                         proportional_requests.append((label_val, final_new))
                 else:
                     ops.append(EditOperation(op="replace", target=resolved, replacement=new_part))
@@ -379,7 +401,7 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
                 if inferred:
                     final_new = _preserve_currency_prefix(inferred, new_part)
                     ops.append(EditOperation(op="replace", target=inferred, replacement=final_new))
-                    if total_label_re.search(resolved):
+                    if total_label_re.search(old_raw) or total_label_re.search(resolved):
                         proportional_requests.append((inferred, final_new))
                 else:
                     ops.append(EditOperation(op="replace", target=resolved, replacement=new_part))
@@ -398,6 +420,8 @@ def parse_instruction_fallback(instruction: str, doc_text: str, doc_type: DocTyp
             if inferred:
                 final_new = _preserve_currency_prefix(inferred, new_num)
                 ops.append(EditOperation(op="replace", target=inferred, replacement=final_new))
+                if total_label_re.search(m_short.group(1)):
+                    proportional_requests.append((inferred, final_new))
                 continue
 
     # Deduplicate explicit ops by (op, target) preserving order

@@ -368,6 +368,13 @@ def _find_line_matches(line_text: str, target: str, match_case: bool) -> list[tu
             break
         matches.append((idx, idx + len(needle)))
         start = idx + max(1, len(needle))
+    if not matches and re.search(r"\d", target):
+        # Handle PDF kerning spaces inserted inside numbers/currency (e.g. "804 .13" or "₹ 804.13")
+        parts = [re.escape(ch) for ch in needle if not ch.isspace()]
+        if parts:
+            flex_pat = r"\s*".join(parts)
+            for m in re.finditer(flex_pat, haystack):
+                matches.append((m.start(), m.end()))
     return matches
 
 
