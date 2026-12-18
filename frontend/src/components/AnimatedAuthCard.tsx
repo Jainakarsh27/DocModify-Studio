@@ -12,7 +12,9 @@ import {
   Loader2,
   Lock,
   Mail,
+  Music,
   ShieldCheck,
+  Sparkles,
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -35,22 +37,27 @@ declare global {
 }
 
 type FocusField = "idle" | "name" | "email" | "password";
-type IntroPhase = "crouch" | "leap" | "land" | "lean" | "walkoff";
+type IntroPhase = "walkin" | "crouch" | "leap" | "land" | "lean" | "walkoff";
+type EmoteMode = "auto" | "walk" | "dance" | "wave" | "celebrate";
 
 function AnimatedVismeCharacter({
   phase,
+  emote,
   focusField,
   showPassword,
   lookProgress,
   mouseOffset,
   hasError,
+  onCharacterClick,
 }: {
   phase: IntroPhase;
+  emote: EmoteMode;
   focusField: FocusField;
   showPassword: boolean;
   lookProgress: number;
   mouseOffset: { x: number; y: number };
   hasError: boolean;
+  onCharacterClick: () => void;
 }) {
   const [blink, setBlink] = useState(false);
 
@@ -62,10 +69,13 @@ function AnimatedVismeCharacter({
     return () => clearInterval(id);
   }, []);
 
-  const isCoveringEyes =
-    phase === "lean" && focusField === "password" && !showPassword;
-  const isPeeking =
-    phase === "lean" && focusField === "password" && showPassword;
+  const privacyActive = phase === "lean" && focusField === "password";
+  const isCoveringEyes = privacyActive && !showPassword;
+  const isPeeking = privacyActive && showPassword;
+
+  // Emotes apply when settled in lean and not currently in password privacy mode
+  const activeEmote: EmoteMode =
+    phase === "lean" && !privacyActive && !hasError ? emote : "auto";
 
   // Pupil tracking inside eyes
   let pupilX = mouseOffset.x * 2.4;
@@ -76,100 +86,281 @@ function AnimatedVismeCharacter({
   } else if (isPeeking) {
     pupilX = 2.6;
     pupilY = 1.2;
+  } else if (activeEmote === "dance" || activeEmote === "celebrate") {
+    pupilX = 0;
+    pupilY = -0.8;
   }
 
   const headRotate =
-    phase === "crouch"
+    phase === "walkin"
+      ? 3
+      : phase === "crouch"
       ? 8
       : phase === "leap"
       ? -6
       : phase === "walkoff"
       ? 4
+      : activeEmote === "dance"
+      ? [-8, 8, -8]
+      : activeEmote === "wave"
+      ? -10
+      : activeEmote === "celebrate"
+      ? [0, -6, 6, 0]
       : focusField === "email" || focusField === "name"
       ? -4 + lookProgress * 8
       : isCoveringEyes
       ? -8
       : mouseOffset.x * 3;
 
-  // Overall character horizontal/vertical stage motion matching video frames 0..5
-  const stageTransform =
-    phase === "crouch"
-      ? { x: -16, y: 18, scale: 0.96 }
+  // Overall character stage motion
+  const stageAnimate =
+    phase === "walkin"
+      ? { x: [-56, -12], y: [0, -4, 0], scale: 1, rotate: 0 }
+      : phase === "crouch"
+      ? { x: -12, y: 18, scale: 0.96, rotate: 0 }
       : phase === "leap"
-      ? { x: -8, y: -26, scale: 1.02 }
+      ? { x: -4, y: -26, scale: 1.02, rotate: 0 }
       : phase === "land"
-      ? { x: 0, y: 4, scale: 1 }
+      ? { x: 4, y: 4, scale: 1, rotate: 0 }
       : phase === "walkoff"
-      ? { x: 56, y: 0, scale: 1 }
-      : { x: 10, y: 0, scale: 1 };
+      ? { x: 58, y: [0, -5, 0, -5, 0], scale: 1, rotate: 0 }
+      : activeEmote === "dance"
+      ? { x: [6, 14, 6], y: [0, -10, 0], scale: 1, rotate: [-3, 3, -3] }
+      : activeEmote === "walk"
+      ? { x: [2, 16, 2], y: [0, -4, 0, -4, 0], scale: 1, rotate: 0 }
+      : activeEmote === "celebrate"
+      ? { x: 10, y: [0, -28, 0, -16, 0], scale: 1.02, rotate: [0, -4, 4, 0] }
+      : {
+          x: 10,
+          y: 0,
+          scale: 1,
+          rotate: hasError ? [0, -3, 3, -2, 2, 0] : 0,
+        };
 
-  // Continuous Bezier limb geometry — guarantees shoulders, elbows, hips, and knees
-  // are 100% connected with zero seams, gaps, or detached floating cylinders.
-  let leftArmD = "M 67 110 Q 58 142 98 140";
-  let leftHand = { cx: 98, cy: 140 };
-  let rightArmD = "M 115 110 Q 124 142 84 142";
-  let rightHand = { cx: 84, cy: 142 };
+  const stageTransition =
+    phase === "walkin"
+      ? { duration: 0.65, ease: "easeOut" as const }
+      : phase === "walkoff"
+      ? { duration: 0.65, ease: "easeInOut" as const }
+      : activeEmote === "dance"
+      ? { duration: 0.72, repeat: Infinity, ease: "easeInOut" as const }
+      : activeEmote === "walk"
+      ? { duration: 1.3, repeat: Infinity, ease: "easeInOut" as const }
+      : activeEmote === "celebrate"
+      ? { duration: 1.1, repeat: Infinity, ease: "easeInOut" as const }
+      : { type: "spring" as const, stiffness: 150, damping: 16 };
 
-  let leftLegD = "M 79 172 Q 78 216 78 258";
-  let leftFoot = { x: 78, y: 258, rot: 0 };
-  let rightLegD = "M 103 172 Q 92 216 75 256";
-  let rightFoot = { x: 75, y: 256, rot: -6 };
+  // Continuous Bezier limb keyframes (every pose keeps exact M Q format for 60fps morphing)
+  let leftArmD: string | string[] = "M 67 110 Q 58 142 98 140";
+  let leftHandX: number | number[] = 98;
+  let leftHandY: number | number[] = 140;
+  let rightArmD: string | string[] = "M 115 110 Q 124 142 84 142";
+  let rightHandX: number | number[] = 84;
+  let rightHandY: number | number[] = 142;
 
-  if (phase === "crouch") {
+  let leftLegD: string | string[] = "M 79 172 Q 78 216 78 258";
+  let leftFootX: number | number[] = 78;
+  let leftFootY: number | number[] = 258;
+  let leftFootRot: number | number[] = 0;
+
+  let rightLegD: string | string[] = "M 103 172 Q 92 216 75 256";
+  let rightFootX: number | number[] = 75;
+  let rightFootY: number | number[] = 256;
+  let rightFootRot: number | number[] = -6;
+
+  if (phase === "walkin" || phase === "walkoff" || activeEmote === "walk") {
+    leftArmD = [
+      "M 67 110 Q 56 138 78 160",
+      "M 67 110 Q 58 140 50 164",
+      "M 67 110 Q 56 138 78 160",
+    ];
+    leftHandX = [78, 50, 78];
+    leftHandY = [160, 164, 160];
+
+    rightArmD = [
+      "M 115 110 Q 126 140 124 166",
+      "M 115 110 Q 122 138 112 162",
+      "M 115 110 Q 126 140 124 166",
+    ];
+    rightHandX = [124, 112, 124];
+    rightHandY = [166, 162, 166];
+
+    leftLegD = [
+      "M 79 172 Q 66 216 62 258",
+      "M 79 172 Q 86 216 96 258",
+      "M 79 172 Q 66 216 62 258",
+    ];
+    leftFootX = [62, 96, 62];
+    leftFootY = [258, 258, 258];
+    leftFootRot = [6, -6, 6];
+
+    rightLegD = [
+      "M 103 172 Q 112 216 122 258",
+      "M 103 172 Q 92 216 84 258",
+      "M 103 172 Q 112 216 122 258",
+    ];
+    rightFootX = [122, 84, 122];
+    rightFootY = [258, 258, 258];
+    rightFootRot = [-6, 6, -6];
+  } else if (phase === "crouch") {
     leftArmD = "M 67 110 Q 55 138 64 166";
-    leftHand = { cx: 64, cy: 166 };
+    leftHandX = 64;
+    leftHandY = 166;
     rightArmD = "M 115 110 Q 128 138 124 164";
-    rightHand = { cx: 124, cy: 164 };
+    rightHandX = 124;
+    rightHandY = 164;
 
     leftLegD = "M 79 172 Q 58 208 72 246";
-    leftFoot = { x: 72, y: 246, rot: -6 };
+    leftFootX = 72;
+    leftFootY = 246;
+    leftFootRot = -6;
     rightLegD = "M 103 172 Q 124 208 112 246";
-    rightFoot = { x: 112, y: 246, rot: 6 };
+    rightFootX = 112;
+    rightFootY = 246;
+    rightFootRot = 6;
   } else if (phase === "leap") {
     leftArmD = "M 67 110 Q 42 98 24 88";
-    leftHand = { cx: 24, cy: 88 };
+    leftHandX = 24;
+    leftHandY = 88;
     rightArmD = "M 115 110 Q 140 98 158 88";
-    rightHand = { cx: 158, cy: 88 };
+    rightHandX = 158;
+    rightHandY = 88;
 
     leftLegD = "M 79 172 Q 66 216 56 254";
-    leftFoot = { x: 56, y: 254, rot: -12 };
+    leftFootX = 56;
+    leftFootY = 254;
+    leftFootRot = -12;
     rightLegD = "M 103 172 Q 116 216 126 254";
-    rightFoot = { x: 126, y: 254, rot: 12 };
+    rightFootX = 126;
+    rightFootY = 254;
+    rightFootRot = 12;
   } else if (phase === "land") {
     leftArmD = "M 67 110 Q 54 138 50 166";
-    leftHand = { cx: 50, cy: 166 };
+    leftHandX = 50;
+    leftHandY = 166;
     rightArmD = "M 115 110 Q 128 138 132 166";
-    rightHand = { cx: 132, cy: 166 };
+    rightHandX = 132;
+    rightHandY = 166;
 
     leftLegD = "M 79 172 Q 70 216 64 258";
-    leftFoot = { x: 64, y: 258, rot: -4 };
+    leftFootX = 64;
+    leftFootY = 258;
+    leftFootRot = -4;
     rightLegD = "M 103 172 Q 112 216 118 258";
-    rightFoot = { x: 118, y: 258, rot: 4 };
-  } else if (phase === "walkoff") {
-    leftArmD = "M 67 110 Q 58 138 74 162";
-    leftHand = { cx: 74, cy: 162 };
-    rightArmD = "M 115 110 Q 124 140 124 168";
-    rightHand = { cx: 124, cy: 168 };
-
-    leftLegD = "M 79 172 Q 74 216 66 258";
-    leftFoot = { x: 66, y: 258, rot: 4 };
-    rightLegD = "M 103 172 Q 110 216 118 258";
-    rightFoot = { x: 118, y: 258, rot: -4 };
+    rightFootX = 118;
+    rightFootY = 258;
+    rightFootRot = 4;
   } else if (isCoveringEyes) {
     leftArmD = "M 67 110 Q 46 92 80 65";
-    leftHand = { cx: 80, cy: 65 };
+    leftHandX = 80;
+    leftHandY = 65;
     rightArmD = "M 115 110 Q 136 92 102 65";
-    rightHand = { cx: 102, cy: 65 };
+    rightHandX = 102;
+    rightHandY = 65;
   } else if (isPeeking) {
     leftArmD = "M 67 110 Q 46 92 80 65";
-    leftHand = { cx: 80, cy: 65 };
+    leftHandX = 80;
+    leftHandY = 65;
     rightArmD = "M 115 110 Q 128 136 106 144";
-    rightHand = { cx: 106, cy: 144 };
+    rightHandX = 106;
+    rightHandY = 144;
+  } else if (activeEmote === "dance") {
+    // Rhythmic disco/grooving arm & foot dance!
+    leftArmD = [
+      "M 67 110 Q 44 96 34 72",
+      "M 67 110 Q 52 138 86 132",
+      "M 67 110 Q 44 96 34 72",
+    ];
+    leftHandX = [34, 86, 34];
+    leftHandY = [72, 132, 72];
+
+    rightArmD = [
+      "M 115 110 Q 130 138 96 132",
+      "M 115 110 Q 138 96 148 72",
+      "M 115 110 Q 130 138 96 132",
+    ];
+    rightHandX = [96, 148, 96];
+    rightHandY = [132, 72, 132];
+
+    leftLegD = [
+      "M 79 172 Q 68 214 70 256",
+      "M 79 172 Q 64 210 62 248",
+      "M 79 172 Q 68 214 70 256",
+    ];
+    leftFootX = [70, 62, 70];
+    leftFootY = [256, 248, 256];
+    leftFootRot = [0, -14, 0];
+
+    rightLegD = [
+      "M 103 172 Q 118 210 120 248",
+      "M 103 172 Q 114 214 112 256",
+      "M 103 172 Q 118 210 120 248",
+    ];
+    rightFootX = [120, 112, 120];
+    rightFootY = [248, 256, 248];
+    rightFootRot = [14, 0, 14];
+  } else if (activeEmote === "wave") {
+    leftArmD = "M 67 110 Q 54 138 56 164";
+    leftHandX = 56;
+    leftHandY = 164;
+
+    rightArmD = [
+      "M 115 110 Q 138 94 146 62",
+      "M 115 110 Q 132 88 128 58",
+      "M 115 110 Q 138 94 146 62",
+    ];
+    rightHandX = [146, 128, 146];
+    rightHandY = [62, 58, 62];
+
+    leftLegD = "M 79 172 Q 74 216 74 258";
+    leftFootX = 74;
+    leftFootY = 258;
+    leftFootRot = 0;
+    rightLegD = "M 103 172 Q 108 216 108 258";
+    rightFootX = 108;
+    rightFootY = 258;
+    rightFootRot = 0;
+  } else if (activeEmote === "celebrate") {
+    leftArmD = [
+      "M 67 110 Q 44 88 32 54",
+      "M 67 110 Q 48 98 42 74",
+      "M 67 110 Q 44 88 32 54",
+    ];
+    leftHandX = [32, 42, 32];
+    leftHandY = [54, 74, 54];
+
+    rightArmD = [
+      "M 115 110 Q 138 88 150 54",
+      "M 115 110 Q 134 98 140 74",
+      "M 115 110 Q 138 88 150 54",
+    ];
+    rightHandX = [150, 140, 150];
+    rightHandY = [54, 74, 54];
+
+    leftLegD = [
+      "M 79 172 Q 66 216 62 256",
+      "M 79 172 Q 62 212 58 248",
+      "M 79 172 Q 66 216 62 256",
+    ];
+    leftFootX = [62, 58, 62];
+    leftFootY = [256, 248, 256];
+    leftFootRot = [-6, -12, -6];
+
+    rightLegD = [
+      "M 103 172 Q 116 216 120 256",
+      "M 103 172 Q 120 212 124 248",
+      "M 103 172 Q 116 216 120 256",
+    ];
+    rightFootX = [120, 124, 120];
+    rightFootY = [256, 248, 256];
+    rightFootRot = [6, 12, 6];
   }
 
-  // Briefcase motion (drops on crouch/leap, rests on floor, carried by right hand on walkoff)
+  // Briefcase motion (carried on walkin/walk/walkoff, dropped on crouch/leap)
   const briefcaseAnim =
-    phase === "crouch"
+    phase === "walkin"
+      ? { x: [70, 114], y: [172, 168], opacity: 1, scale: 1 }
+      : phase === "crouch"
       ? { x: 132, y: 234, opacity: 1, scale: 1 }
       : phase === "leap"
       ? { x: 144, y: 242, opacity: 1, scale: 0.95 }
@@ -177,12 +368,62 @@ function AnimatedVismeCharacter({
       ? { x: 144, y: 242, opacity: 0.85, scale: 0.92 }
       : phase === "walkoff"
       ? { x: 154, y: 170, opacity: 1, scale: 1 }
+      : activeEmote === "walk"
+      ? { x: [130, 124, 130], y: [168, 162, 168], opacity: 1, scale: 1 }
       : { x: 144, y: 242, opacity: 0, scale: 0.85 };
 
-  const pathSpring = { type: "spring" as const, stiffness: 170, damping: 18 };
+  const isLooping =
+    phase === "walkin" ||
+    phase === "walkoff" ||
+    activeEmote === "walk" ||
+    activeEmote === "dance" ||
+    activeEmote === "wave" ||
+    activeEmote === "celebrate";
+
+  const limbTransition = isLooping
+    ? {
+        duration:
+          activeEmote === "dance"
+            ? 0.72
+            : activeEmote === "wave"
+            ? 0.55
+            : activeEmote === "celebrate"
+            ? 1.1
+            : 0.7,
+        repeat: Infinity,
+        ease: "easeInOut" as const,
+      }
+    : { type: "spring" as const, stiffness: 170, damping: 18 };
 
   return (
-    <div className="relative w-[180px] sm:w-[200px] h-[275px] sm:h-[300px] shrink-0 select-none pointer-events-none flex items-end justify-center">
+    <div
+      onClick={onCharacterClick}
+      title="Click character to cycle animations!"
+      className="relative w-[190px] sm:w-[210px] h-[275px] sm:h-[300px] shrink-0 select-none cursor-pointer flex items-end justify-center"
+    >
+      {/* Floating Musical Notes when Dancing */}
+      {activeEmote === "dance" && (
+        <motion.div
+          animate={{ y: [0, -14, 0], opacity: [0.6, 1, 0.6] }}
+          transition={{ duration: 1.1, repeat: Infinity }}
+          className="pointer-events-none absolute top-4 right-5 flex items-center gap-1 text-amber-100/95"
+        >
+          <Music className="w-4 h-4" />
+          <span className="text-xs font-black">♪</span>
+        </motion.div>
+      )}
+
+      {/* Floating Sparkles when Celebrating */}
+      {activeEmote === "celebrate" && (
+        <motion.div
+          animate={{ scale: [0.9, 1.15, 0.9], opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 0.9, repeat: Infinity }}
+          className="pointer-events-none absolute top-3 right-6 text-yellow-200"
+        >
+          <Sparkles className="w-5 h-5" />
+        </motion.div>
+      )}
+
       <svg viewBox="0 0 210 290" className="w-full h-full overflow-visible">
         <defs>
           <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
@@ -193,11 +434,6 @@ function AnimatedVismeCharacter({
             <stop offset="0%" stopColor="#d8dce2" />
             <stop offset="55%" stopColor="#b4bac4" />
             <stop offset="100%" stopColor="#8d939e" />
-          </linearGradient>
-          <linearGradient id="pantsGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#262930" />
-            <stop offset="50%" stopColor="#14161a" />
-            <stop offset="100%" stopColor="#090a0c" />
           </linearGradient>
           <linearGradient id="skinGrad" x1="0" y1="0" x2="0.8" y2="1">
             <stop offset="0%" stopColor="#ffe0c8" />
@@ -218,17 +454,21 @@ function AnimatedVismeCharacter({
         <motion.ellipse
           cx="91"
           cy="267"
-          rx={phase === "leap" ? 28 : 42}
+          rx={phase === "leap" || activeEmote === "celebrate" ? 28 : 42}
           ry="7.5"
           fill="url(#floorShadow)"
-          animate={{ x: stageTransform.x }}
-          transition={{ type: "spring", stiffness: 160, damping: 18 }}
+          animate={{ x: stageAnimate.x }}
+          transition={stageTransition}
         />
 
         {/* Briefcase */}
         <motion.g
           animate={briefcaseAnim}
-          transition={{ type: "spring", stiffness: 170, damping: 18 }}
+          transition={
+            activeEmote === "walk"
+              ? { duration: 0.7, repeat: Infinity, ease: "easeInOut" }
+              : { type: "spring", stiffness: 170, damping: 18 }
+          }
         >
           <ellipse cx="18" cy="28" rx="18" ry="4" fill="rgba(60, 18, 4, 0.25)" />
           <path
@@ -245,59 +485,50 @@ function AnimatedVismeCharacter({
 
         {/* Articulated Character Root */}
         <motion.g
-          animate={{
-            x: stageTransform.x,
-            y: stageTransform.y,
-            scale: stageTransform.scale,
-            ...(hasError ? { rotate: [0, -3, 3, -2, 2, 0] } : {}),
-          }}
-          transition={
-            phase === "walkoff"
-              ? { duration: 0.65, ease: "easeInOut" }
-              : { type: "spring", stiffness: 150, damping: 16 }
-          }
+          animate={stageAnimate}
+          transition={stageTransition}
           style={{ transformOrigin: "91px 240px" }}
         >
           {/* Solid Pelvis connecting both hips seamlessly into the torso */}
           <path d="M68 166 L114 166 L112 182 L70 182 Z" fill="#14161a" />
 
-          {/* LEFT LEG (smooth continuous Bezier path + sneaker) */}
+          {/* LEFT LEG */}
           <motion.path
-            d={leftLegD}
+            d={Array.isArray(leftLegD) ? leftLegD[0] : leftLegD}
             fill="none"
             stroke="#15171c"
             strokeWidth="15.5"
             strokeLinecap="round"
             animate={{ d: leftLegD }}
-            transition={pathSpring}
+            transition={limbTransition}
           />
           <motion.g
-            animate={{ x: leftFoot.x, y: leftFoot.y, rotate: leftFoot.rot }}
-            transition={pathSpring}
+            animate={{ x: leftFootX, y: leftFootY, rotate: leftFootRot }}
+            transition={limbTransition}
           >
             <path d="M-10 -2 C-12 7, 10 8, 12 2 L9 -3 Z" fill="#f8fafc" />
             <path d="M-10 4 L11 4" stroke="#cbd5e1" strokeWidth="1.8" />
           </motion.g>
 
-          {/* RIGHT LEG (smooth continuous Bezier path + sneaker; crosses cleanly in front on lean) */}
+          {/* RIGHT LEG */}
           <motion.path
-            d={rightLegD}
+            d={Array.isArray(rightLegD) ? rightLegD[0] : rightLegD}
             fill="none"
             stroke="#1d2027"
             strokeWidth="15.5"
             strokeLinecap="round"
             animate={{ d: rightLegD }}
-            transition={pathSpring}
+            transition={limbTransition}
           />
           <motion.g
-            animate={{ x: rightFoot.x, y: rightFoot.y, rotate: rightFoot.rot }}
-            transition={pathSpring}
+            animate={{ x: rightFootX, y: rightFootY, rotate: rightFootRot }}
+            transition={limbTransition}
           >
             <path d="M-9 -3 L-12 2 C-10 8, 12 7, 10 -2 Z" fill="#ffffff" />
             <path d="M-10 4 L10 4" stroke="#cbd5e1" strokeWidth="1.8" />
           </motion.g>
 
-          {/* Torso: White Shirt + Grey Blazer with rounded shoulders */}
+          {/* Torso: White Shirt + Grey Blazer */}
           <path
             d="M67 106 C65 98, 117 98, 115 106 L112 174 C112 178, 70 178, 70 174 Z"
             fill="#f1f5f9"
@@ -318,137 +549,140 @@ function AnimatedVismeCharacter({
           <g transform="translate(91, 92)">
             <motion.g
               animate={{ rotate: headRotate }}
-              transition={{ type: "spring", stiffness: 190, damping: 17 }}
+              transition={
+                Array.isArray(headRotate)
+                  ? { duration: 0.72, repeat: Infinity, ease: "easeInOut" }
+                  : { type: "spring", stiffness: 190, damping: 17 }
+              }
               style={{ transformOrigin: "0px 0px" }}
             >
               <g transform="translate(-91, -92)">
-            {/* Ears */}
-            <circle cx="67" cy="68" r="5.5" fill="#eab390" />
-            <circle cx="115" cy="68" r="5.5" fill="#eab390" />
+                <circle cx="67" cy="68" r="5.5" fill="#eab390" />
+                <circle cx="115" cy="68" r="5.5" fill="#eab390" />
 
-            {/* Face */}
-            <rect x="69" y="42" width="44" height="52" rx="22" fill="url(#skinGrad)" />
+                <rect x="69" y="42" width="44" height="52" rx="22" fill="url(#skinGrad)" />
 
-            {/* Blonde Beard & Mustache */}
-            <path
-              d="M70 72 C70 92, 112 92, 112 72 C108 82, 74 82, 70 72 Z"
-              fill="url(#hairGrad)"
-              opacity="0.92"
-            />
-            <path
-              d="M82 77 Q91 74 100 77"
-              stroke="#c98e2b"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              fill="none"
-            />
-
-            {/* Blonde Swept Hair */}
-            <path
-              d="M67 57 C66 34, 116 32, 115 57 C110 47, 74 47, 67 57 Z"
-              fill="url(#hairGrad)"
-            />
-            <path
-              d="M72 44 C78 30, 108 30, 112 45 C100 39, 82 40, 72 44 Z"
-              fill="#fadb7d"
-            />
-
-            {/* Eyebrows */}
-            <path
-              d={hasError ? "M77 56 L86 59" : "M77 57 Q81.5 55 86 57"}
-              stroke="#a87018"
-              strokeWidth="2"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <path
-              d={hasError ? "M96 59 L105 56" : "M96 57 Q100.5 55 105 57"}
-              stroke="#a87018"
-              strokeWidth="2"
-              strokeLinecap="round"
-              fill="none"
-            />
-
-            {/* Eyes */}
-            <g transform="translate(82, 64)">
-              <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
-              {blink ? (
-                <line x1="-4" y1="0" x2="4" y2="0" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
-              ) : (
-                <motion.circle
-                  cx={pupilX}
-                  cy={pupilY}
-                  r="2.3"
-                  fill="#1e293b"
-                  animate={{ cx: pupilX, cy: pupilY }}
-                  transition={{ type: "spring", stiffness: 300, damping: 24 }}
+                {/* Blonde Beard & Mustache */}
+                <path
+                  d="M70 72 C70 92, 112 92, 112 72 C108 82, 74 82, 70 72 Z"
+                  fill="url(#hairGrad)"
+                  opacity="0.92"
                 />
-              )}
-            </g>
-            <g transform="translate(100, 64)">
-              <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
-              {blink ? (
-                <line x1="-4" y1="0" x2="4" y2="0" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
-              ) : (
-                <motion.circle
-                  cx={pupilX}
-                  cy={pupilY}
-                  r="2.3"
-                  fill="#1e293b"
-                  animate={{ cx: pupilX, cy: pupilY }}
-                  transition={{ type: "spring", stiffness: 300, damping: 24 }}
+                <path
+                  d="M82 77 Q91 74 100 77"
+                  stroke="#c98e2b"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  fill="none"
                 />
-              )}
-            </g>
 
-            {/* Nose */}
-            <path d="M91 64 L92.5 72 L89.5 73" stroke="#d49670" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+                {/* Blonde Swept Hair */}
+                <path
+                  d="M67 57 C66 34, 116 32, 115 57 C110 47, 74 47, 67 57 Z"
+                  fill="url(#hairGrad)"
+                />
+                <path
+                  d="M72 44 C78 30, 108 30, 112 45 C100 39, 82 40, 72 44 Z"
+                  fill="#fadb7d"
+                />
 
-            {/* Mouth */}
-            {hasError ? (
-              <path d="M86 83 Q91 79 96 83" stroke="#7c2d12" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-            ) : (
-              <path d="M86 81 Q91 84.5 96 81" stroke="#8c3b19" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-            )}
+                {/* Eyebrows */}
+                <path
+                  d={hasError ? "M77 56 L86 59" : "M77 57 Q81.5 55 86 57"}
+                  stroke="#a87018"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <path
+                  d={hasError ? "M96 59 L105 56" : "M96 57 Q100.5 55 105 57"}
+                  stroke="#a87018"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+
+                {/* Eyes */}
+                <g transform="translate(82, 64)">
+                  <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
+                  {blink ? (
+                    <line x1="-4" y1="0" x2="4" y2="0" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
+                  ) : (
+                    <motion.circle
+                      cx={pupilX}
+                      cy={pupilY}
+                      r="2.3"
+                      fill="#1e293b"
+                      animate={{ cx: pupilX, cy: pupilY }}
+                      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+                    />
+                  )}
+                </g>
+                <g transform="translate(100, 64)">
+                  <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
+                  {blink ? (
+                    <line x1="-4" y1="0" x2="4" y2="0" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
+                  ) : (
+                    <motion.circle
+                      cx={pupilX}
+                      cy={pupilY}
+                      r="2.3"
+                      fill="#1e293b"
+                      animate={{ cx: pupilX, cy: pupilY }}
+                      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+                    />
+                  )}
+                </g>
+
+                <path d="M91 64 L92.5 72 L89.5 73" stroke="#d49670" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+
+                {/* Expressive Mouth */}
+                {hasError ? (
+                  <path d="M86 83 Q91 79 96 83" stroke="#7c2d12" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+                ) : activeEmote === "dance" || activeEmote === "celebrate" ? (
+                  <path d="M85 80 Q91 87 97 80 Z" fill="#7c2d12" />
+                ) : (
+                  <path d="M86 81 Q91 84.5 96 81" stroke="#8c3b19" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+                )}
               </g>
             </motion.g>
           </g>
 
-          {/* ARMS rendered AFTER head/torso so crossed-arms & hands-over-eyes layer naturally in front! */}
+          {/* ARMS */}
           <motion.path
-            d={leftArmD}
+            d={Array.isArray(leftArmD) ? leftArmD[0] : leftArmD}
             fill="none"
             stroke="url(#blazerGrad)"
             strokeWidth="14.5"
             strokeLinecap="round"
             animate={{ d: leftArmD }}
-            transition={pathSpring}
+            transition={limbTransition}
           />
           <motion.circle
-            cx={leftHand.cx}
-            cy={leftHand.cy}
+            cx={Array.isArray(leftHandX) ? leftHandX[0] : leftHandX}
+            cy={Array.isArray(leftHandY) ? leftHandY[0] : leftHandY}
             r="6.8"
             fill="url(#skinGrad)"
-            animate={{ cx: leftHand.cx, cy: leftHand.cy }}
-            transition={pathSpring}
+            animate={{ cx: leftHandX, cy: leftHandY }}
+            transition={limbTransition}
           />
 
           <motion.path
-            d={rightArmD}
+            d={Array.isArray(rightArmD) ? rightArmD[0] : rightArmD}
             fill="none"
             stroke="url(#blazerGrad)"
             strokeWidth="14.5"
             strokeLinecap="round"
             animate={{ d: rightArmD }}
-            transition={pathSpring}
+            transition={limbTransition}
           />
           <motion.circle
-            cx={rightHand.cx}
-            cy={rightHand.cy}
+            cx={Array.isArray(rightHandX) ? rightHandX[0] : rightHandX}
+            cy={Array.isArray(rightHandY) ? rightHandY[0] : rightHandY}
             r="6.8"
             fill="url(#skinGrad)"
-            animate={{ cx: rightHand.cx, cy: rightHand.cy }}
-            transition={pathSpring}
+            animate={{ cx: rightHandX, cy: rightHandY }}
+            transition={limbTransition}
           />
         </motion.g>
       </svg>
@@ -466,7 +700,8 @@ export default function AnimatedAuthCard({
   const { user, setUser } = useApp();
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const [phase, setPhase] = useState<IntroPhase>("crouch");
+  const [phase, setPhase] = useState<IntroPhase>("walkin");
+  const [emote, setEmote] = useState<EmoteMode>("auto");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -483,14 +718,15 @@ export default function AnimatedAuthCard({
     rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
-  // Replicate exact video choreography timeline on mount / mode switch:
-  // crouch + briefcase -> leap with arms spread -> wide land -> cool arms-crossed lean
+  // Entrance sequence: walkin -> crouch -> leap -> land -> lean
   useEffect(() => {
-    setPhase("crouch");
-    const t1 = setTimeout(() => setPhase("leap"), 320);
-    const t2 = setTimeout(() => setPhase("land"), 780);
-    const t3 = setTimeout(() => setPhase("lean"), 1180);
+    setPhase("walkin");
+    const t0 = setTimeout(() => setPhase("crouch"), 650);
+    const t1 = setTimeout(() => setPhase("leap"), 1020);
+    const t2 = setTimeout(() => setPhase("land"), 1480);
+    const t3 = setTimeout(() => setPhase("lean"), 1880);
     return () => {
+      clearTimeout(t0);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
@@ -520,7 +756,7 @@ export default function AnimatedAuthCard({
               setSuccess(true);
               setPhase("walkoff");
               setUser(res.user, res.token);
-              setTimeout(() => router.push(nextUrl), 550);
+              setTimeout(() => router.push(nextUrl), 600);
             } catch (e) {
               setError(e instanceof Error ? e.message : "Google Sign-In failed");
             } finally {
@@ -582,7 +818,7 @@ export default function AnimatedAuthCard({
       setSuccess(true);
       setPhase("walkoff");
       setUser(res.user, res.token);
-      setTimeout(() => router.push(nextUrl), 550);
+      setTimeout(() => router.push(nextUrl), 600);
     } catch (err) {
       setError(
         err instanceof Error
@@ -596,29 +832,60 @@ export default function AnimatedAuthCard({
     }
   };
 
-  const formReady = phase !== "crouch";
+  const cycleEmote = () => {
+    const order: EmoteMode[] = ["auto", "dance", "walk", "wave", "celebrate"];
+    setEmote((prev) => order[(order.indexOf(prev) + 1) % order.length]);
+  };
+
+  const formReady = phase !== "walkin" && phase !== "crouch";
 
   return (
     <div
       ref={stageRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setMouseOffset({ x: 0, y: 0 })}
-      className="flex-1 min-h-[calc(100vh-64px)] flex items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-[#dc6b29] via-[#d26322] to-[#be5217]"
+      className="flex-1 min-h-[calc(100vh-64px)] flex flex-col items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-[#dc6b29] via-[#d26322] to-[#be5217]"
     >
-      <div className="w-full max-w-[680px] flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-        {/* Left-Side Animated 3D-Styled Character (matching Visme entrance + lean + walkoff) */}
-        <div className="order-2 sm:order-1 -mt-4 sm:mt-8">
+      <div className="w-full max-w-[700px] flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-5">
+        {/* Left-Side Animated 3D-Styled Character + Interactive Emote Bar */}
+        <div className="order-2 sm:order-1 flex flex-col items-center -mt-3 sm:mt-4">
           <AnimatedVismeCharacter
             phase={phase}
+            emote={emote}
             focusField={focusField}
             showPassword={showPassword}
             lookProgress={lookProgress}
             mouseOffset={mouseOffset}
             hasError={Boolean(error)}
+            onCharacterClick={cycleEmote}
           />
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-1 rounded-full bg-black/20 border border-white/15 px-2 py-1 backdrop-blur-xs">
+            {(
+              [
+                { id: "auto", label: "Chill" },
+                { id: "walk", label: "Walk" },
+                { id: "dance", label: "Dance" },
+                { id: "wave", label: "Wave" },
+                { id: "celebrate", label: "Jump" },
+              ] as { id: EmoteMode; label: string }[]
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setEmote(item.id)}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                  emote === item.id
+                    ? "bg-black text-white shadow-xs"
+                    : "text-white/80 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Center-Right Clean Burnt-Orange Stage Form with White Inputs & Crisp Black CTA */}
+        {/* Center-Right Clean Burnt-Orange Stage Form */}
         <motion.div
           initial={{ opacity: 0, y: -38 }}
           animate={formReady ? { opacity: 1, y: 0 } : { opacity: 0, y: -38 }}
