@@ -103,103 +103,90 @@ function AnimatedVismeCharacter({
       ? { x: 56, y: 0, scale: 1 }
       : { x: 10, y: 0, scale: 1 };
 
-  // Hierarchical skeletal joint angles (in degrees) — 0° points straight down from each joint,
-  // so every shoulder, elbow, hip, and knee stays 100% connected at (0,0) in local coords!
-  let lArmUpper = 10;
-  let lArmFore = -8;
-  let rArmUpper = -10;
-  let rArmFore = 8;
+  // Continuous Bezier limb geometry — guarantees shoulders, elbows, hips, and knees
+  // are 100% connected with zero seams, gaps, or detached floating cylinders.
+  let leftArmD = "M 67 110 Q 58 142 98 140";
+  let leftHand = { cx: 98, cy: 140 };
+  let rightArmD = "M 115 110 Q 124 142 84 142";
+  let rightHand = { cx: 84, cy: 142 };
 
-  let lHip = 4;
-  let lKnee = 0;
-  let rHip = -4;
-  let rKnee = 0;
+  let leftLegD = "M 79 172 Q 78 216 78 258";
+  let leftFoot = { x: 78, y: 258, rot: 0 };
+  let rightLegD = "M 103 172 Q 92 216 75 256";
+  let rightFoot = { x: 75, y: 256, rot: -6 };
 
   if (phase === "crouch") {
-    lArmUpper = 22;
-    lArmFore = -16;
-    rArmUpper = -28;
-    rArmFore = 22;
-    lHip = 26;
-    lKnee = -42;
-    rHip = -26;
-    rKnee = 42;
+    leftArmD = "M 67 110 Q 55 138 64 166";
+    leftHand = { cx: 64, cy: 166 };
+    rightArmD = "M 115 110 Q 128 138 124 164";
+    rightHand = { cx: 124, cy: 164 };
+
+    leftLegD = "M 79 172 Q 58 208 72 246";
+    leftFoot = { x: 72, y: 246, rot: -6 };
+    rightLegD = "M 103 172 Q 124 208 112 246";
+    rightFoot = { x: 112, y: 246, rot: 6 };
   } else if (phase === "leap") {
-    lArmUpper = 72;
-    lArmFore = 12;
-    rArmUpper = -72;
-    rArmFore = -12;
-    lHip = 24;
-    lKnee = -10;
-    rHip = -24;
-    rKnee = 10;
+    leftArmD = "M 67 110 Q 42 98 24 88";
+    leftHand = { cx: 24, cy: 88 };
+    rightArmD = "M 115 110 Q 140 98 158 88";
+    rightHand = { cx: 158, cy: 88 };
+
+    leftLegD = "M 79 172 Q 66 216 56 254";
+    leftFoot = { x: 56, y: 254, rot: -12 };
+    rightLegD = "M 103 172 Q 116 216 126 254";
+    rightFoot = { x: 126, y: 254, rot: 12 };
   } else if (phase === "land") {
-    lArmUpper = 20;
-    lArmFore = -8;
-    rArmUpper = -20;
-    rArmFore = 8;
-    lHip = 16;
-    lKnee = -6;
-    rHip = -16;
-    rKnee = 6;
+    leftArmD = "M 67 110 Q 54 138 50 166";
+    leftHand = { cx: 50, cy: 166 };
+    rightArmD = "M 115 110 Q 128 138 132 166";
+    rightHand = { cx: 132, cy: 166 };
+
+    leftLegD = "M 79 172 Q 70 216 64 258";
+    leftFoot = { x: 64, y: 258, rot: -4 };
+    rightLegD = "M 103 172 Q 112 216 118 258";
+    rightFoot = { x: 118, y: 258, rot: 4 };
   } else if (phase === "walkoff") {
-    lArmUpper = -16;
-    lArmFore = -12;
-    rArmUpper = 14;
-    rArmFore = 8;
-    lHip = 14;
-    lKnee = -8;
-    rHip = -14;
-    rKnee = 12;
+    leftArmD = "M 67 110 Q 58 138 74 162";
+    leftHand = { cx: 74, cy: 162 };
+    rightArmD = "M 115 110 Q 124 140 124 168";
+    rightHand = { cx: 124, cy: 168 };
+
+    leftLegD = "M 79 172 Q 74 216 66 258";
+    leftFoot = { x: 66, y: 258, rot: 4 };
+    rightLegD = "M 103 172 Q 110 216 118 258";
+    rightFoot = { x: 118, y: 258, rot: -4 };
   } else if (isCoveringEyes) {
-    // Raise both arms to cover eyes cleanly
-    lArmUpper = 136;
-    lArmFore = -120;
-    rArmUpper = -136;
-    rArmFore = 120;
-    lHip = 2;
-    lKnee = 0;
-    rHip = -14;
-    rKnee = 26;
+    leftArmD = "M 67 110 Q 46 92 80 65";
+    leftHand = { cx: 80, cy: 65 };
+    rightArmD = "M 115 110 Q 136 92 102 65";
+    rightHand = { cx: 102, cy: 65 };
   } else if (isPeeking) {
-    lArmUpper = 136;
-    lArmFore = -120;
-    rArmUpper = -26;
-    rArmFore = 35;
-    lHip = 2;
-    lKnee = 0;
-    rHip = -14;
-    rKnee = 26;
-  } else {
-    // Cool crossed-arms, crossed-ankle lean stance
-    lArmUpper = -24;
-    lArmFore = -86;
-    rArmUpper = 24;
-    rArmFore = 86;
-    lHip = 3;
-    lKnee = -2;
-    rHip = 16; // crosses cleanly in front of left leg
-    rKnee = -26;
+    leftArmD = "M 67 110 Q 46 92 80 65";
+    leftHand = { cx: 80, cy: 65 };
+    rightArmD = "M 115 110 Q 128 136 106 144";
+    rightHand = { cx: 106, cy: 144 };
   }
 
-  // Briefcase motion (drops on crouch/leap, rests on floor, picked up on walkoff)
+  // Briefcase motion (drops on crouch/leap, rests on floor, carried by right hand on walkoff)
   const briefcaseAnim =
     phase === "crouch"
       ? { x: 132, y: 234, opacity: 1, scale: 1 }
       : phase === "leap"
-      ? { x: 144, y: 244, opacity: 1, scale: 0.95 }
+      ? { x: 144, y: 242, opacity: 1, scale: 0.95 }
       : phase === "land"
-      ? { x: 144, y: 244, opacity: 0.85, scale: 0.92 }
+      ? { x: 144, y: 242, opacity: 0.85, scale: 0.92 }
       : phase === "walkoff"
-      ? { x: 136, y: 170, opacity: 1, scale: 1 }
-      : { x: 144, y: 244, opacity: 0, scale: 0.85 };
+      ? { x: 154, y: 170, opacity: 1, scale: 1 }
+      : { x: 144, y: 242, opacity: 0, scale: 0.85 };
+
+  const pathSpring = { type: "spring" as const, stiffness: 170, damping: 18 };
 
   return (
     <div className="relative w-[180px] sm:w-[200px] h-[275px] sm:h-[300px] shrink-0 select-none pointer-events-none flex items-end justify-center">
       <svg viewBox="0 0 210 290" className="w-full h-full overflow-visible">
         <defs>
           <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(68, 22, 4, 0.42)" />
+            <stop offset="0%" stopColor="rgba(68, 22, 4, 0.44)" />
             <stop offset="100%" stopColor="rgba(68, 22, 4, 0)" />
           </radialGradient>
           <linearGradient id="blazerGrad" x1="0" y1="0" x2="1" y2="1">
@@ -227,10 +214,10 @@ function AnimatedVismeCharacter({
           </linearGradient>
         </defs>
 
-        {/* Ground Shadow */}
+        {/* Ground Shadow directly under sneakers (y=267) */}
         <motion.ellipse
-          cx="92"
-          cy="272"
+          cx="91"
+          cy="267"
           rx={phase === "leap" ? 28 : 42}
           ry="7.5"
           fill="url(#floorShadow)"
@@ -269,125 +256,62 @@ function AnimatedVismeCharacter({
               ? { duration: 0.65, ease: "easeInOut" }
               : { type: "spring", stiffness: 150, damping: 16 }
           }
-          style={{ transformOrigin: "92px 240px" }}
+          style={{ transformOrigin: "91px 240px" }}
         >
-          {/* LEFT LEG anchored at hip (79, 170) */}
-          <g transform="translate(79, 170)">
-            <motion.g
-              animate={{ rotate: phase === "walkoff" ? [14, -14, 14] : lHip }}
-              transition={
-                phase === "walkoff"
-                  ? { duration: 0.35, repeat: Infinity }
-                  : { type: "spring", stiffness: 170, damping: 17 }
-              }
-              style={{ transformOrigin: "0px 0px" }}
-            >
-              {/* Thigh */}
-              <rect x="-8" y="-4" width="16" height="48" rx="8" fill="url(#pantsGrad)" />
-              {/* Knee joint at (0, 42) */}
-              <g transform="translate(0, 42)">
-                <motion.g
-                  animate={{ rotate: lKnee }}
-                  transition={{ type: "spring", stiffness: 170, damping: 17 }}
-                  style={{ transformOrigin: "0px 0px" }}
-                >
-                  <rect x="-7.5" y="-4" width="15" height="48" rx="7" fill="url(#pantsGrad)" />
-                  {/* White Sneaker */}
-                  <path d="M-11 41 C-13 49, 10 50, 12 44 L9 39 Z" fill="#f8fafc" />
-                  <path d="M-11 46 L11 46" stroke="#cbd5e1" strokeWidth="1.8" />
-                </motion.g>
-              </g>
-            </motion.g>
-          </g>
+          {/* Solid Pelvis connecting both hips seamlessly into the torso */}
+          <path d="M68 166 L114 166 L112 182 L70 182 Z" fill="#14161a" />
 
-          {/* RIGHT LEG anchored at hip (103, 170) */}
-          <g transform="translate(103, 170)">
-            <motion.g
-              animate={{ rotate: phase === "walkoff" ? [-14, 14, -14] : rHip }}
-              transition={
-                phase === "walkoff"
-                  ? { duration: 0.35, repeat: Infinity }
-                  : { type: "spring", stiffness: 170, damping: 17 }
-              }
-              style={{ transformOrigin: "0px 0px" }}
-            >
-              {/* Thigh */}
-              <rect x="-8" y="-4" width="16" height="48" rx="8" fill="url(#pantsGrad)" />
-              {/* Knee joint at (0, 42) */}
-              <g transform="translate(0, 42)">
-                <motion.g
-                  animate={{ rotate: rKnee }}
-                  transition={{ type: "spring", stiffness: 170, damping: 17 }}
-                  style={{ transformOrigin: "0px 0px" }}
-                >
-                  <rect x="-7.5" y="-4" width="15" height="48" rx="7" fill="url(#pantsGrad)" />
-                  {/* White Sneaker */}
-                  <path d="M-9 39 L-12 44 C-10 50, 13 49, 11 41 Z" fill="#ffffff" />
-                  <path d="M-11 46 L11 46" stroke="#cbd5e1" strokeWidth="1.8" />
-                </motion.g>
-              </g>
-            </motion.g>
-          </g>
+          {/* LEFT LEG (smooth continuous Bezier path + sneaker) */}
+          <motion.path
+            d={leftLegD}
+            fill="none"
+            stroke="#15171c"
+            strokeWidth="15.5"
+            strokeLinecap="round"
+            animate={{ d: leftLegD }}
+            transition={pathSpring}
+          />
+          <motion.g
+            animate={{ x: leftFoot.x, y: leftFoot.y, rotate: leftFoot.rot }}
+            transition={pathSpring}
+          >
+            <path d="M-10 -2 C-12 7, 10 8, 12 2 L9 -3 Z" fill="#f8fafc" />
+            <path d="M-10 4 L11 4" stroke="#cbd5e1" strokeWidth="1.8" />
+          </motion.g>
 
-          {/* Torso: White Shirt + Grey Blazer */}
+          {/* RIGHT LEG (smooth continuous Bezier path + sneaker; crosses cleanly in front on lean) */}
+          <motion.path
+            d={rightLegD}
+            fill="none"
+            stroke="#1d2027"
+            strokeWidth="15.5"
+            strokeLinecap="round"
+            animate={{ d: rightLegD }}
+            transition={pathSpring}
+          />
+          <motion.g
+            animate={{ x: rightFoot.x, y: rightFoot.y, rotate: rightFoot.rot }}
+            transition={pathSpring}
+          >
+            <path d="M-9 -3 L-12 2 C-10 8, 12 7, 10 -2 Z" fill="#ffffff" />
+            <path d="M-10 4 L10 4" stroke="#cbd5e1" strokeWidth="1.8" />
+          </motion.g>
+
+          {/* Torso: White Shirt + Grey Blazer with rounded shoulders */}
           <path
-            d="M66 108 C64 98, 118 98, 116 108 L112 175 C112 179, 68 179, 68 175 Z"
+            d="M67 106 C65 98, 117 98, 115 106 L112 174 C112 178, 70 178, 70 174 Z"
             fill="#f1f5f9"
           />
           <path
-            d="M64 108 C59 112, 58 145, 62 175 L86 175 L88 112 L78 104 Z"
+            d="M64 106 C60 110, 59 144, 63 174 L86 174 L88 110 L78 103 Z"
             fill="url(#blazerGrad)"
           />
           <path
-            d="M118 108 C123 112, 124 145, 120 175 L96 175 L94 112 L104 104 Z"
+            d="M118 106 C122 110, 123 144, 119 174 L96 174 L94 110 L104 103 Z"
             fill="url(#blazerGrad)"
           />
-          <path d="M78 104 L88 134 L79 136 Z" fill="#9ca3af" />
-          <path d="M104 104 L94 134 L103 136 Z" fill="#9ca3af" />
-
-          {/* LEFT ARM anchored at shoulder (64, 112) */}
-          <g transform="translate(64, 112)">
-            <motion.g
-              animate={{ rotate: lArmUpper }}
-              transition={{ type: "spring", stiffness: 180, damping: 18 }}
-              style={{ transformOrigin: "0px 0px" }}
-            >
-              <rect x="-8" y="-5" width="16" height="34" rx="8" fill="url(#blazerGrad)" />
-              {/* Elbow joint at (0, 27) */}
-              <g transform="translate(0, 27)">
-                <motion.g
-                  animate={{ rotate: lArmFore }}
-                  transition={{ type: "spring", stiffness: 180, damping: 18 }}
-                  style={{ transformOrigin: "0px 0px" }}
-                >
-                  <rect x="-7.5" y="-5" width="15" height="30" rx="7.5" fill="url(#blazerGrad)" />
-                  <circle cx="0" cy="26" r="6.5" fill="url(#skinGrad)" />
-                </motion.g>
-              </g>
-            </motion.g>
-          </g>
-
-          {/* RIGHT ARM anchored at shoulder (118, 112) */}
-          <g transform="translate(118, 112)">
-            <motion.g
-              animate={{ rotate: rArmUpper }}
-              transition={{ type: "spring", stiffness: 180, damping: 18 }}
-              style={{ transformOrigin: "0px 0px" }}
-            >
-              <rect x="-8" y="-5" width="16" height="34" rx="8" fill="url(#blazerGrad)" />
-              {/* Elbow joint at (0, 27) */}
-              <g transform="translate(0, 27)">
-                <motion.g
-                  animate={{ rotate: rArmFore }}
-                  transition={{ type: "spring", stiffness: 180, damping: 18 }}
-                  style={{ transformOrigin: "0px 0px" }}
-                >
-                  <rect x="-7.5" y="-5" width="15" height="30" rx="7.5" fill="url(#blazerGrad)" />
-                  <circle cx="0" cy="26" r="6.5" fill="url(#skinGrad)" />
-                </motion.g>
-              </g>
-            </motion.g>
-          </g>
+          <path d="M78 103 L88 133 L79 135 Z" fill="#9ca3af" />
+          <path d="M104 103 L94 133 L103 135 Z" fill="#9ca3af" />
 
           {/* Neck + Head anchored at neck (91, 92) */}
           <rect x="84" y="88" width="14" height="18" rx="6" fill="#e2a884" />
@@ -489,6 +413,43 @@ function AnimatedVismeCharacter({
               </g>
             </motion.g>
           </g>
+
+          {/* ARMS rendered AFTER head/torso so crossed-arms & hands-over-eyes layer naturally in front! */}
+          <motion.path
+            d={leftArmD}
+            fill="none"
+            stroke="url(#blazerGrad)"
+            strokeWidth="14.5"
+            strokeLinecap="round"
+            animate={{ d: leftArmD }}
+            transition={pathSpring}
+          />
+          <motion.circle
+            cx={leftHand.cx}
+            cy={leftHand.cy}
+            r="6.8"
+            fill="url(#skinGrad)"
+            animate={{ cx: leftHand.cx, cy: leftHand.cy }}
+            transition={pathSpring}
+          />
+
+          <motion.path
+            d={rightArmD}
+            fill="none"
+            stroke="url(#blazerGrad)"
+            strokeWidth="14.5"
+            strokeLinecap="round"
+            animate={{ d: rightArmD }}
+            transition={pathSpring}
+          />
+          <motion.circle
+            cx={rightHand.cx}
+            cy={rightHand.cy}
+            r="6.8"
+            fill="url(#skinGrad)"
+            animate={{ cx: rightHand.cx, cy: rightHand.cy }}
+            transition={pathSpring}
+          />
         </motion.g>
       </svg>
     </div>
